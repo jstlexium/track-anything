@@ -1,163 +1,98 @@
 'use strict';
 // Réglages de l'app : comptes connectés (Riot, Epic), langue (français / anglais) et thème (sombre / clair). Valeurs dans PREFS (core.js).
 
+/** Bouton de compte : lance `fn`, puis ferme la fiche et redessine la page. */
+const accountAct = (fn) => async (e) => {
+  e.currentTarget.disabled = true;
+  try { await fn(); } catch (err) { if (err.message !== 'cancel' && err.message !== 'login') alert(errorText(err)); }
+  closeSheet();
+  refresh();
+};
+
 /** Comptes d'une plateforme : compte ouvert marqué, « Utiliser » / « Retirer » sur chacun, « Ajouter un compte ».
  *  `list` : [{id, name, expired}] ; `actions` : {use(id), add(), remove(id)}. Après chaque action : fiche fermée, page redessinée. */
 function accountSwitcher(list, active, actions, addLabel = 'Ajouter un compte') {
-  const act = (fn) => async (e) => {
-    e.currentTarget.disabled = true;
-    try { await fn(); } catch (err) { if (err.message !== 'cancel' && err.message !== 'login') alert(errorText(err)); }
-    closeSheet();
-    refresh();
-  };
   return h('div.list', { style: { marginBottom: '8px' } },
     list.map((x) => h('div.card.pad.row',
       h('div.grow', h('b.ellipsis', x.name || 'Compte'),
         h('div.small.muted', x.expired ? 'Session expirée' : x.id === active ? 'Compte ouvert' : '')),
       x.id === active && !x.expired ? null
-        : h('button.btn.small', { onclick: act(() => actions.use(x.id)) }, x.expired ? 'Se reconnecter' : 'Utiliser'),
-      h('button.btn.small.ghost', { onclick: act(() => actions.remove(x.id)) }, 'Retirer'))),
-    h('button.btn' + (list.length ? '.ghost' : ''), { onclick: act(actions.add) }, addLabel));
+        : h('button.btn.small', { onclick: accountAct(() => actions.use(x.id)) }, x.expired ? 'Se reconnecter' : 'Utiliser'),
+      h('button.btn.small.ghost', { onclick: accountAct(() => actions.remove(x.id)) }, 'Retirer'))),
+    h('button.btn' + (list.length ? '.ghost' : ''), { onclick: accountAct(actions.add) }, addLabel));
 }
 
 const DISCORD_INVITE = 'https://discord.gg/u7thkYxHq4';
 const openUrl = (url) => call('open', { url }).catch(() => window.open(url, '_blank'));
 const joinDiscord = () => openUrl(DISCORD_INVITE);
-// Nos réseaux : comptes officiels Track Anything (Réglages PC et téléphone).
 const X_URL = 'https://x.com/trackanyything';
 
-// Téléphone : réglages en groupes (jeux, comptes, Discord, apparence, application), façon Réglages iOS / Android.
-async function renderSettings(ctx) {
-  if (window.PC) return renderSettingsPc(ctx);
-  const riot = await Riot.session().catch(() => null);
-  const riotA = await Riot.accounts();
-  const epicA = await epicAccounts().catch(() => ({ active: null, list: [] }));
-  const all = GAMES.filter((g) => g.id !== 'settings' && !g.pc && !g.always);
-  const group = (title, ...rows) => [h('div.set-h', title), h('div.set-card', ...rows)];
-  const row = (icon, title, sub, ...right) => h('div.set-row',
-    icon ? h('span.ico', typeof icon === 'string' ? img(icon) : icon) : null,
-    h('div.t', h('b.ellipsis', title), sub ? h('small', sub) : null), ...right);
-  const act = (fn) => async (e) => {
-    e.currentTarget.disabled = true;
-    try { await fn(); } catch (err) { if (err.message !== 'cancel' && err.message !== 'login') alert(errorText(err)); }
-    refresh();
-  };
-  // Comptes d'une plateforme : une ligne par compte, puis « + Ajouter ».
-  const accounts = (icon, list, active, a, addLabel) => [
-    ...list.map((x) => row(icon, x.name || 'Compte', x.expired ? 'Session expirée' : x.id === active ? 'Compte ouvert' : 'Pas utilisé',
-      x.id === active && !x.expired ? h('span.dot.w') : h('button.btn.small', { onclick: act(() => a.use(x.id)) }, x.expired ? 'Se reconnecter' : 'Utiliser'),
-      h('button.btn.small.ghost', { 'aria-label': tr('Retirer'), onclick: act(() => a.remove(x.id)) }, '✕'))),
-    h('button.set-row.add', { onclick: act(a.add) }, h('span.ico', '+'), h('div.t', h('b', addLabel)))];
-  const choice = (key, options) => h('div.seg', options.map(([value, label]) =>
-    h('button' + (PREFS[key] === value ? '.on' : ''), { onclick: () => { setPref(key, value); location.reload(); } }, label)));
-  const version = NATIVE ? await call('version').catch(() => null) : null;
-  const upd = h('button.btn.small.ghost', {
-    onclick: async () => {
-      upd.disabled = true;
-      try { await checkAndroidUpdate(true); } catch (e) { alert(errorText(e)); }
-      upd.disabled = false;
-    },
-  }, 'Vérifier');
-  const shown = PREFS.games.filter((id) => all.some((g) => g.id === id)).length;
-  return [
-    // Jeux : grandes tuiles, touche = ajouter / retirer de la barre du bas.
-    h('div.set-h', `Mes jeux · ${shown} / ${all.length}`),
-    h('div.gamepick', all.map((g) => {
-      const on = PREFS.games.includes(g.id);
-      return h('button' + (on ? '.on' : ''), {
-        onclick: () => {
-          setPref('games', on ? PREFS.games.filter((x) => x !== g.id) : [...PREFS.games, g.id]);
-          renderTabs();
-          refresh();
-        },
-      }, img('icons/' + g.id + '.png'), h('b', g.label), h('small', on ? '✓ Dans la barre' : '+ Ajouter'));
-    })),
-    h('p.set-note', 'Touche un jeu pour l\'ajouter ou le retirer de la barre du bas. Appui long sur un onglet pour changer l\'ordre.'),
-    // Discord : la communauté d'abord, les alertes en MP ensuite.
-    h('div.dcard',
-      h('img', { src: 'icons/discord.svg', alt: '' }),
-      h('div', h('b', 'Rejoins le Discord Track Anything'), h('small', 'Nouveautés, aide, bons plans et alertes boutique en MP.')),
-      h('button', { onclick: joinDiscord }, 'Rejoindre')),
-    window.android ? h('details.set-card.alerts', h('summary', h('b', 'Alertes Discord en MP'),
-      h('small', discordLink().token ? '● Activé' : '○ Pas lié')), discordSection().slice(1)) : null,
-    ...group('Nos réseaux',
-      row('icons/x.svg', 'X (Twitter)', '@trackanyything', h('button.btn.small', { onclick: () => openUrl(X_URL) }, 'Suivre'))),
-    ...group('Comptes',
-      ...accounts('icons/valorant.png', riotA.list.map((x) => ({ id: x.puuid, name: x.player, expired: x.puuid === riotA.active && !riot })), riotA.active,
-        { use: (id) => Riot.use(id), add: () => Riot.add(), remove: (id) => Riot.remove(id) }, 'Ajouter un compte Riot'),
-      ...accounts('icons/epic.png', epicA.list.map((x) => ({ id: x.accountId, name: x.name })), epicA.active,
-        { use: epicUse, add: epicConnect, remove: epicDisconnect }, 'Ajouter un compte Epic')),
-    h('p.set-note', 'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.'),
-    ...group('Apparence',
-      row(null, 'Langue', null, choice('lang', [['fr', 'FR'], ['en', 'EN']])),
-      h('div.swatches', PALETTES.map((p) => h('button' + (PREFS.theme === p.id ? '.on' : ''), {
-        onclick: () => { setPref('theme', p.id); applyTheme(p.id); refresh(); },
-      }, h('span', { style: { background: p.accent, borderColor: p.bg } }), p.name)))),
-    NATIVE ? group('Application', row(null, 'Version', version || '?', upd),
-      row(null, 'Statistiques anonymes', 'Compte les utilisateurs actifs, rien d\'autre', statsBox())) : null,
-  ];
-}
+// Page commune au PC et au téléphone : mêmes groupes et mêmes lignes, seule la mise en page change (style.css, pc.css).
+// Pas de titre de groupe à l'écran (demande de Tino) : il reste pour les lecteurs d'écran.
+const setGroup = (title, ...rows) => h('section.set-card', { 'aria-label': tr(title) }, ...rows);
+const setRow = (icon, title, sub, ...right) => h('div.set-row', icon ? h('span.ico', icon) : null,
+  h('div.t', h('b', title), sub ? h('small', sub) : null), ...right);
+const setSwitch = (label, on, change) => h('input.switch', { type: 'checkbox', role: 'switch', checked: on, 'aria-label': tr(label), onchange: (e) => change(e.target.checked) });
 
-async function renderSettingsPc({ extra }) {
-  // Comptes : Riot par les cookies de chaque compte (trousseau), Epic par la « deviceAuth » de chaque compte (trousseau).
+async function renderSettings() {
   // Session d'abord : elle enregistre le compte ouvert d'une ancienne version (un seul compte, pas encore dans la liste).
   const riot = await Riot.session().catch(() => null);
   const riotA = await Riot.accounts();
   const epicA = await epicAccounts().catch(() => ({ active: null, list: [] }));
-  // Changer de langue recharge la page : catalogues et noms d'objets sont relus dans la nouvelle langue.
-  const choice = (key, options) => h('div.seg', options.map(([value, label]) =>
-    h('button' + (PREFS[key] === value ? '.on' : ''), { onclick: () => { setPref(key, value); location.reload(); } }, label)));
-  // Thèmes du PC : sombres puis clairs ; pastille = fond (bord) + accent (centre).
-  const themes = (light) => h('div.themes', PALETTES.filter((p) => !p.light === !light).map((p) =>
-    h('button' + (PREFS.theme === p.id ? '.on' : ''), {
-      onclick: () => { setPref('theme', p.id); applyTheme(p.id); refresh(); },
-    }, h('span.sw', { style: { background: p.accent, borderColor: p.bg } }), p.name)));
-  const all = GAMES.filter((g) => g.id !== 'settings' && !g.pc && !g.always);
+  const accounts = {
+    valorant: { title: 'Comptes Riot', addLabel: 'Ajouter un compte Riot', active: riotA.active,
+      list: riotA.list.map((x) => ({ id: x.puuid, name: x.player, expired: x.puuid === riotA.active && !riot })),
+      use: (id) => Riot.use(id), add: () => Riot.add(), remove: (id) => Riot.remove(id) },
+    fortnite: { title: 'Comptes Epic Games', addLabel: 'Ajouter un compte Epic', active: epicA.active,
+      list: epicA.list.map((x) => ({ id: x.accountId, name: x.name })),
+      use: epicUse, add: epicConnect, remove: epicDisconnect },
+  };
+  // Un jeu = son compte + l'interrupteur qui l'affiche dans le menu.
+  const gameRow = (g) => {
+    const a = accounts[g.id], cur = a.list.find((x) => x.id === a.active);
+    return setRow(img('icons/' + g.id + '.png'), g.label, !cur ? 'Pas connecté' : cur.expired ? 'Session expirée' : cur.name || 'Compte',
+      a.list.length
+        ? h('button.btn.small.ghost', { onclick: () => openSheet(h('h3', a.title), accountSwitcher(a.list, a.active, a, a.addLabel),
+          h('p.small.muted', 'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.')) }, 'Comptes')
+        : h('button.btn.small', { onclick: accountAct(a.add) }, 'Se connecter'),
+      setSwitch(`${g.label} : ${tr('afficher dans le menu')}`, PREFS.games.includes(g.id), (on) => {
+        setPref('games', on ? [...PREFS.games, g.id] : PREFS.games.filter((x) => x !== g.id));
+        renderTabs();
+      }));
+  };
+  const version = NATIVE ? await call('version').catch(() => null) : null;
   return [
-    // Jeux en premier : sinon on croit qu'il n'y a que ceux des onglets du bas.
-    h('h2', 'Mes jeux', h('span.small.muted', { style: { marginLeft: '8px', fontWeight: 400 } },
-      `${PREFS.games.filter((id) => all.some((g) => g.id === id)).length} / ${all.length}`)),
-    h('p.small.muted', window.PC ? 'Clique sur un jeu pour l\'ajouter ou le retirer du menu. Tu peux en suivre plusieurs.'
-      : 'Touche un jeu pour l\'ajouter ou le retirer des onglets du bas. Tu peux en suivre plusieurs.'),
-    h('div.seg', { style: { flexWrap: 'wrap' } }, all.map((g) =>
-      h('button' + (PREFS.games.includes(g.id) ? '.on' : ''), {
-        onclick: () => {
-          setPref('games', PREFS.games.includes(g.id) ? PREFS.games.filter((x) => x !== g.id) : [...PREFS.games, g.id]);
-          renderTabs();
-          refresh();
-        },
-      }, (PREFS.games.includes(g.id) ? '✓ ' : '+ ') + g.label))),
-    h('h2', img('icons/valorant.png', 'mini'), 'Valorant'),
-    accountSwitcher(riotA.list.map((x) => ({ id: x.puuid, name: x.player, expired: x.puuid === riotA.active && !riot })), riotA.active,
-      { use: (id) => Riot.use(id), add: () => Riot.add(), remove: (id) => Riot.remove(id) }, 'Ajouter un compte Riot'),
-    h('h2', img('icons/epic.png', 'mini'), 'Epic Games'),
-    accountSwitcher(epicA.list.map((x) => ({ id: x.accountId, name: x.name })), epicA.active,
-      { use: epicUse, add: epicConnect, remove: epicDisconnect }, 'Ajouter un compte Epic'),
-    h('p.small.muted', 'Les connexions se font sur les pages officielles : l\'app ne voit jamais tes mots de passe.'),
-    h('h2', 'Nos réseaux'),
-    h('div.seg', { style: { flexWrap: 'wrap' } },
-      h('button', { onclick: joinDiscord }, 'Discord'),
-      h('button', { onclick: () => openUrl(X_URL) }, 'X (Twitter) · @trackanyything')),
-    window.android || window.PC ? discordSection() : null,
-    window.PC ? await overlaySection() : null,
-    h('h2', 'Langue'),
-    choice('lang', [['fr', 'Français'], ['en', 'English']]),
-    h('p.small.muted', 'Les noms des skins, cartes et objets suivent aussi la langue choisie.'),
-    h('h2', 'Thème'),
-    h('p.small.muted', 'Sombre'),
-    themes(false),
-    h('p.small.muted', 'Clair'),
-    themes(true),
-    NATIVE ? await appSection() : null, // Android, iPhone et PC
-    window.PC ? h('button.btn.ghost', { style: { marginTop: '10px' }, title: tr('Ouvre les Paramètres Windows'), onclick: () => call('settings', { page: 'windows' }) }, 'Paramètres Windows') : null,
+    window.PC ? null : h('p.small.muted', 'Allume les jeux que tu veux dans la barre du bas. Appui long sur un onglet pour changer l\'ordre.'),
+    setGroup('Jeux',
+      GAMES.filter((g) => g.id !== 'settings' && !g.pc && !g.always).map(gameRow),
+      window.PC ? await overlayRow() : null),
+    window.PC || window.android ? setGroup('Discord', alertsRow(),
+      window.PC ? setRow(null, 'Rich Presence', 'Montre ton jeu, ton rang et ton score sur ton profil Discord',
+        setSwitch('Rich Presence', PREFS.presence, (on) => {
+          setPref('presence', on);
+          call('presence.on', { on }).catch((e) => alert(errorText(e)));
+        })) : null) : null,
+    setGroup('Apparence',
+      h('div.set-row.col', h('b', 'Thème'), h('div.themes', { role: 'radiogroup', 'aria-label': tr('Thème') }, PALETTES.map((p) => h('label',
+        h('input', { type: 'radio', name: 'theme', checked: PREFS.theme === p.id, onchange: () => { setPref('theme', p.id); applyTheme(p.id); } }),
+        h('span.mini', { style: { '--b': p.bg, '--a': p.accent, '--l': p.light ? '#000' : '#fff' } }), h('small', p.name))))),
+      // Changer de langue recharge la page : catalogues et noms d'objets sont relus dans la nouvelle langue.
+      setRow(null, 'Langue', null, h('div.seg', [['fr', 'Français'], ['en', 'English']].map(([id, label]) =>
+        h('button' + (PREFS.lang === id ? '.on' : ''), { onclick: () => { setPref('lang', id); location.reload(); } }, label))))),
+    NATIVE ? setGroup('Application',
+      setRow(null, `Version ${version || '?'}`, null, updateButton()),
+      setRow(null, 'Statistiques anonymes', 'Compte les utilisateurs actifs. Ni compte ni pseudo envoyé.', setSwitch('Statistiques anonymes', PREFS.stats, (on) => setPref('stats', on)))) : null,
+    h('button.set-x', { onclick: () => openUrl(X_URL) }, img('icons/x.svg'), '@trackanyything'),
   ];
 }
 
 /** PC : overlay en jeu (rust/src/overlay.rs, web/overlay.html) : un raccourci global ouvre le Tracker Live par-dessus le jeu. */
-async function overlaySection() {
+async function overlayRow() {
   let key = await call('overlay.key').catch(() => 'Alt+T');
-  const btn = h('button.btn.ghost', { title: tr('Change le raccourci') }, key);
-  const msg = h('p.small.muted', 'Clique sur le raccourci puis appuie sur la nouvelle combinaison.');
+  const btn = h('button.btn.small.ghost.key', { title: tr('Change le raccourci') }, key);
+  const row = setRow(h('i.ic-f', '\uE7FC'), 'Overlay en jeu', 'Tracker Live par-dessus Valorant, en « Plein écran fenêtré »',
+    h('button.btn.small.ghost', { onclick: () => call('overlay.toggle') }, 'Afficher / masquer'), btn);
+  const msg = row.querySelector('small');
   btn.onclick = () => {
     btn.textContent = tr('Appuie sur les touches…');
     const onKey = async (e) => {
@@ -179,16 +114,12 @@ async function overlaySection() {
     };
     addEventListener('keydown', onKey, true);
   };
-  return [h('h2', 'Overlay en jeu'),
-    h('p.small.muted', 'Le Tracker Live Valorant (rangs, K/D, groupes) par-dessus ton jeu. Le raccourci l\'ouvre et le ferme ; la souris passe au travers. Mets le jeu en « Plein écran fenêtré » pour qu\'il s\'affiche.'),
-    h('div.row', { style: { gap: '8px' } }, btn, h('button.btn.ghost', { onclick: () => call('overlay.toggle') }, 'Afficher / masquer')),
-    msg];
+  return row;
 }
 
-/** Android : version installée et recherche de mise à jour à la main (même chemin que la vérification au lancement). */
-async function appSection() {
-  const version = await call('version').catch(() => null);
-  const btn = h('button.btn.ghost', {
+/** Recherche de mise à jour à la main (même chemin que la vérification au lancement). */
+function updateButton() {
+  const btn = h('button.btn.small.ghost', {
     onclick: async () => {
       btn.disabled = true;
       btn.textContent = tr('Recherche…');
@@ -197,30 +128,22 @@ async function appSection() {
       btn.textContent = tr('Rechercher une mise à jour');
     },
   }, 'Rechercher une mise à jour');
-  return [h('h2', 'Application'), h('p.small.muted', `Version installée : ${version || '?'}`), btn,
-    h('label.row', { style: { gap: '8px', marginTop: '10px' } }, statsBox(), 'Envoyer des statistiques anonymes'),
-    h('p.small.muted', STATS_NOTE)];
+  return btn;
 }
 
-const STATS_NOTE = 'Un identifiant tiré au hasard, la version et la plateforme, toutes les 10 minutes : sert seulement à compter les utilisateurs actifs. Ni compte, ni pseudo, ni adresse IP gardés.';
-const statsBox = () => h('input', { type: 'checkbox', checked: PREFS.stats, title: tr(STATS_NOTE), onchange: (e) => setPref('stats', e.target.checked) });
+// Liaison Discord changée : les deux tâches de fond (Valorant, Fortnite) relisent l'ID et le jeton.
+const discordChanged = async () => { await syncWatch(); await syncFnWatch(); refresh(); };
 
 /** Favoris Valorant / Fortnite en boutique : la notification part toujours ; ici, en plus, un MP du bot Discord (compte lié par un code). */
-function discordSection() {
-  const d = discordLink();
-  const status = h('p.small.muted', d.token
-    ? `Lié (ID ${d.id}) : le bot t'envoie aussi un MP quand un favori Valorant ou Fortnite est en boutique.`
-    : window.PC ? 'Une notification Windows te prévient quand un skin Valorant ou Fortnite que tu trackes arrive en boutique. Le bot Discord peut aussi t\'envoyer un MP : suis les 4 étapes.'
-    : 'Ton téléphone te prévient quand un skin Valorant ou Fortnite que tu trackes arrive en boutique. Le bot Discord peut aussi t\'envoyer un MP : suis les 4 étapes.');
-  const title = h('h2', 'Alertes Discord', h('span.small', { style: { marginLeft: '8px', fontWeight: 400, color: d.token ? 'var(--accent)' : 'var(--dim)' } },
-    d.token ? '● Activé' : '○ Pas lié'));
-  // Liaison changée : les deux tâches de fond (Valorant, Fortnite) relisent l'ID et le jeton.
-  const done = async (msg) => { await syncWatch(); await syncFnWatch(); refresh(); if (msg) alert(tr(msg)); };
-  if (d.token) {
-    return [title, status,
-      h('button.btn.ghost', { onclick: () => { localStorage.removeItem('discord'); done(); } }, 'Délier')];
-  }
-  const id = h('input.search', { type: 'text', inputMode: 'numeric', placeholder: tr('Ton ID Discord'), value: d.id || '' });
+function alertsRow() {
+  const linked = !!discordLink().token;
+  return setRow(null, 'Alertes boutique', linked ? 'Activé : un MP Discord quand un skin que tu suis arrive' : 'Un MP Discord quand un skin que tu suis arrive',
+    linked ? h('button.btn.small.ghost', { onclick: () => { localStorage.removeItem('discord'); discordChanged(); } }, 'Délier')
+      : h('button.btn.small', { onclick: discordSheet }, 'Activer'));
+}
+
+function discordSheet() {
+  const id = h('input.search', { type: 'text', inputMode: 'numeric', placeholder: tr('Ton ID Discord'), value: discordLink().id || '' });
   const code = h('input.search', { type: 'text', inputMode: 'numeric', maxLength: 6, placeholder: tr('Code') });
   const run = (fn) => async (e) => {
     const btn = e.currentTarget; // null après un await : le garder avant
@@ -228,27 +151,26 @@ function discordSection() {
     try { await fn(); } catch (err) { alert(errorText(err)); }
     btn.disabled = false;
   };
-  const step = (text) => h('p.small', text);
-  return [title, status,
-    step('1. Tracke des skins : Boutique Valorant ou Fortnite › « Tracker un skin », puis l\'étoile ★ sur ceux que tu veux.'),
-    step('2. Rejoins le serveur Discord Track Anything : le bot ne peut t\'écrire qu\'aux membres.'),
-    h('button.btn', { style: { background: '#5865F2', color: '#fff' }, onclick: joinDiscord }, 'Rejoindre le serveur Discord'),
-    step(window.PC ? '3. Copie ton ID Discord (Paramètres Discord › Avancés › Mode développeur, puis clic droit sur ton profil › Copier l\'identifiant) et colle-le ici :'
-      : '3. Copie ton ID Discord (Paramètres Discord › Avancés › Mode développeur, puis appui long sur ton profil › Copier l\'identifiant) et colle-le ici :'),
-    id,
-    h('div.actions',
-      h('button.btn.ghost', { onclick: run(async () => {
-        await relay('/link', { discordId: id.value.trim() });
-        localStorage.setItem('discord', JSON.stringify({ id: id.value.trim() }));
-        alert(tr('Code envoyé en MP par le bot Track Anything : tape-le ci-dessous.'));
-      }) }, 'Recevoir le code')),
-    step('4. Le bot t\'envoie un code à 6 chiffres en MP : tape-le et valide.'),
-    code,
-    h('button.btn', { onclick: run(async () => {
-      const x = await relay('/verify', { discordId: id.value.trim(), code: code.value.trim() });
-      localStorage.setItem('discord', JSON.stringify({ id: id.value.trim(), token: x.token }));
-      await done();
-    }) }, 'Valider')];
+  openSheet(h('h3', 'Alertes boutique'),
+    h('p.small.muted', 'Cet appareil te prévient déjà quand un skin suivi (étoile ★) arrive en boutique. Le bot peut aussi t\'écrire sur Discord :'),
+    h('ol.steps',
+      h('li', h('b', 'Rejoins le serveur'), h('p.small.muted', 'Le bot ne peut écrire qu\'aux membres.'),
+        h('button.btn.small.ghost', { onclick: joinDiscord }, 'Rejoindre le serveur Discord')),
+      h('li', h('b', 'Colle ton ID Discord'),
+        h('p.small.muted', window.PC ? 'Paramètres Discord › Avancés › Mode développeur, puis clic droit sur ton profil › Copier l\'identifiant.'
+          : 'Paramètres Discord › Avancés › Mode développeur, puis appui long sur ton profil › Copier l\'identifiant.'),
+        h('div.row', id, h('button.btn.small.ghost', { onclick: run(async () => {
+          await relay('/link', { discordId: id.value.trim() });
+          localStorage.setItem('discord', JSON.stringify({ id: id.value.trim() }));
+          alert(tr('Code envoyé en MP par le bot Track Anything : tape-le ci-dessous.'));
+        }) }, 'Recevoir le code'))),
+      h('li', h('b', 'Tape le code reçu en MP'),
+        h('div.row', code, h('button.btn.small', { onclick: run(async () => {
+          const x = await relay('/verify', { discordId: id.value.trim(), code: code.value.trim() });
+          localStorage.setItem('discord', JSON.stringify({ id: id.value.trim(), token: x.token }));
+          closeSheet();
+          await discordChanged();
+        }) }, 'Valider')))));
 }
 
 GAMES.push({ id: 'settings', name: 'Réglages', label: 'Réglages', glyph: '⚙', tabs: [{ id: 'main', label: 'Réglages', render: renderSettings }] });

@@ -4,11 +4,12 @@
 #   3. nouvelle release GitHub (tag v<version>) avec le setup en pièce jointe.
 #   .\update.ps1 -Message "Ce qui a changé"
 #   Plusieurs lignes ("Titre`n- point 1`n- point 2") = plusieurs points dans le pop-up « Nouveautés » de l'app.
+#   -MobileMessage : notes Android / iPhone si elles diffèrent du PC (= message du commit, lu par android.yml et ios.yml).
 #   -NoInstall : fabrique le setup sans toucher à la version installée sur ce PC.
 #   Numéro de version (fichier VERSION, partagé avec l'APK Android) : -Bump minor (défaut) 1.1 → 1.2,
 #   -Bump patch 1.1 → 1.1.1 (petite correction), -Bump major 1.4 → 2.0. Pas encore de fichier VERSION : 1.0.
 
-param([Parameter(Mandatory)][string]$Message, [switch]$NoInstall, [ValidateSet('minor', 'patch', 'major')][string]$Bump = 'minor')
+param([Parameter(Mandatory)][string]$Message, [switch]$NoInstall, [ValidateSet('minor', 'patch', 'major')][string]$Bump = 'minor', [string]$MobileMessage = $Message)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'announce.ps1')  # Format-Announce, Send-Announce
@@ -34,7 +35,7 @@ $ErrorActionPreference = 'Continue'
 git add -A
 git diff --cached --quiet
 if ($LASTEXITCODE -ne 0) {
-    git commit -q -m $Message
+    git commit -q -m $MobileMessage
     if ($LASTEXITCODE -ne 0) { throw 'Le commit a échoué.' }
 }
 git push -q origin HEAD

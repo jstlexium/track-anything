@@ -8,6 +8,8 @@ pub mod apps;
 #[cfg(desktop)]
 pub mod auth;
 #[cfg(desktop)]
+pub mod binds;
+#[cfg(desktop)]
 pub mod display;
 #[cfg(desktop)]
 pub mod fortnite;
@@ -68,8 +70,15 @@ async fn http(m: &Value) -> Result<Value, String> {
     if let Some(body) = s(m, "body") {
         req = req.body(body.to_owned());
     }
+    // Fichier binaire (réglages Fortnite) : liste d'octets, à l'envoi comme en réponse.
+    if let Some(bytes) = m.get("bytes").and_then(Value::as_array) {
+        req = req.body(bytes.iter().filter_map(|b| b.as_u64().map(|b| b as u8)).collect::<Vec<u8>>());
+    }
     let r = req.send().await.map_err(|e| format!("réseau : {e}"))?;
     let status = r.status().as_u16();
+    if m.get("binary").and_then(Value::as_bool).unwrap_or(false) {
+        return Ok(json!({ "status": status, "bytes": r.bytes().await.map_err(|e| format!("réseau : {e}"))?.to_vec() }));
+    }
     let text = r.text().await.map_err(|e| format!("réseau : {e}"))?;
     Ok(json!({ "status": status, "text": text }))
 }
@@ -262,6 +271,11 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
             Ok(json!(true))
         }
         #[cfg(desktop)]
+        "presence.on" => {
+            presence::ON.store(m.get("on").and_then(Value::as_bool).unwrap_or(true), std::sync::atomic::Ordering::Relaxed);
+            Ok(json!(true))
+        }
+        #[cfg(desktop)]
         "installedGames" => Ok(json!(["fortnite"])), // PC : tous les jeux, comme l'app C# ; Valorant ajouté par le JS
         #[cfg(desktop)]
         "video" => Err("video".into()), // le JS ouvre alors YouTube dans le navigateur
@@ -315,6 +329,8 @@ fn pc(app: &AppHandle, m: &Value) -> Result<Value, String> {
         "gc.apply" => gamecfg::apply(id, &strs(m, "set").into_iter().filter(|v| v.len() == 3).map(|v| (v[0].clone(), v[1].clone(), v[2].clone())).collect::<Vec<_>>()),
         "gc.restore" => gamecfg::restore(id),
         "gc.sens" => Ok(gamecfg::sens()),
+        "gc.bindsRead" => binds::read(id),
+        "gc.bindsWrite" => binds::write(id, s(m, "account"), m.get("files").unwrap_or(&Value::Null)),
         "net.connection" => Ok(network::connection()),
         "net.location" => Ok(json!(network::location_allowed())),
         "net.adapters" => Ok(network::adapters()),
@@ -459,6 +475,13 @@ fn pc(app: &AppHandle, m: &Value) -> Result<Value, String> {
     }
 }
 
+/// Zoom de l'interface selon la taille de la fenêtre (agrandie sur un grand écran : textes et cartes suivent, comme en 1280 × 820).
+/// Par pas de 5 % : pas de nouvelle mise en page à chaque pixel pendant un redimensionnement.
+#[cfg(desktop)]
+fn page_zoom(w: f64, h: f64) -> f64 {
+    ((w / 1600.0).min(h / 900.0) * 20.0).floor().clamp(20.0, 28.0) / 20.0
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let b = tauri::Builder::default();
@@ -476,6 +499,14 @@ pub fn run() {
         })
         // Fermer la fenêtre la range dans la zone de notification ; « Quitter » dans le menu de l'icône arrête l'app.
         .on_window_event(|w, e| {
+            if let tauri::WindowEvent::Resized(size) = e {
+                if w.label() == "main" && size.width > 0 { // 0 = fenêtre réduite
+                    let k = w.scale_factor().unwrap_or(1.0);
+                    if let Some(v) = w.app_handle().get_webview_window("main") {
+                        _ = v.set_zoom(page_zoom(size.width as f64 / k, size.height as f64 / k));
+                    }
+                }
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = e {
                 if w.label() == "main" {
                     api.prevent_close();
@@ -503,6 +534,15 @@ pub fn profiles_path() -> PathBuf {
 
 #[cfg(all(test, desktop))]
 mod tests {
+    #[test]
+    fn page_zoom() {
+        assert_eq!(super::page_zoom(1280.0, 820.0), 1.0); // fenêtre par défaut
+        assert_eq!(super::page_zoom(900.0, 600.0), 1.0);
+        assert_eq!(super::page_zoom(1920.0, 1040.0), 1.15);
+        assert_eq!(super::page_zoom(2560.0, 1400.0), 1.4);
+        assert_eq!(super::page_zoom(2560.0, 700.0), 1.0); // large mais basse
+    }
+
     // Écrit dans le vrai Gestionnaire d'identification (clé de test effacée à la fin).
     #[test]
     fn long_secret_round_trip() {

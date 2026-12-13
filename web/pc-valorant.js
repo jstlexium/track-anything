@@ -414,7 +414,7 @@ async function pcValBar(s, force) {
     onclick: () => { if (confirm(tr(`Oublier le compte ${s.player} ? Il faudra te reconnecter pour y revenir.`))) act(() => Riot.remove(s.puuid)); },
   }, h('i.ic-f', '')) : null;
   const wallet = h('div.vwallet', { hidden: true });
-  vbar.replaceChildren(h('div.pk', picker, menu), forget, h('div', { id: 'vbarfriends' }), wallet);
+  vbar.replaceChildren(h('div.pk', picker, menu), forget || '', h('div', { id: 'vbarfriends' }), wallet);
   if (!s) return;
   const w = vWallet[s.puuid];
   let bal = w && !force && Date.now() - w.at < 60e3 ? w.bal : null;

@@ -32,7 +32,7 @@ if (window.PC) (() => {
       c.mute = h('button.btn.ghost.small', { title: tr('Sourdine'), onclick: () => { c.muted = !c.muted; paint(c); call('snd.set', { key, mute: c.muted }).catch(() => {}); } });
       c.meter = h('i', { style: { display: 'block', background: 'var(--accent)', borderRadius: '3px' } });
       const bar = h('div.bar', horizontal ? {} : { style: { width: '6px', height: '160px', display: 'flex', alignItems: 'flex-end' } }, c.meter);
-      const label = h('div.small', { style: { fontWeight: 650, textAlign: horizontal ? 'left' : 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: horizontal ? 'normal' : 'nowrap', maxWidth: horizontal ? 'none' : '96px' }, title: name }, name);
+      const label = h('div.small', { style: { fontWeight: 650, textAlign: horizontal ? 'left' : 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: horizontal ? 'normal' : 'nowrap', maxWidth: horizontal ? 'none' : '92%' }, title: name }, name);
       if (horizontal) {
         c.slider.style.flex = '1';
         c.meter.style.height = '100%';
@@ -41,7 +41,7 @@ if (window.PC) (() => {
         // Table de mixage : curseur vertical.
         Object.assign(c.slider.style, { writingMode: 'vertical-lr', direction: 'rtl', height: '160px', width: '28px' });
         c.meter.style.width = '100%';
-        c.el = h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', width: '104px', padding: '10px 4px', background: 'var(--panel2)', borderRadius: '12px' } },
+        c.el = h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', flex: '1 1 104px', minWidth: 0, maxWidth: '220px', padding: '10px 4px', background: 'var(--panel2)', borderRadius: '12px' } },
           iconOf(exe, glyph), label, h('div.row', { style: { gap: '6px', alignItems: 'flex-end' } }, c.slider, bar), c.val, c.mute);
       }
       return c;

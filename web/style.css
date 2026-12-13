@@ -405,53 +405,50 @@ input.search { width: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius:
   background: linear-gradient(160deg, #6d5bf044, #2a1f6b44); }
 .night-soon .big { font-size: 26px; font-weight: 750; margin: 4px 0; }
 
-/* Choix du thème (Réglages) : pastille fond + accent, comme le menu Thème du PC */
-.themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.themes button { display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: var(--panel);
-  border: 2px solid transparent; font-weight: 650; }
-.themes button.on { border-color: var(--accent); }
-.themes .sw { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 6px solid; box-shadow: 0 0 0 1px var(--line); }
-
-/* Réglages (téléphone) : groupes de lignes */
-.set-h { margin: 22px 4px 8px; font-size: 12px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
-.set-card { background: var(--panel); border-radius: 16px; padding: 0 14px; }
-.set-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 0; text-align: left; }
+/* Réglages (settings.js) : groupes de lignes, communs au téléphone et au PC (mise en page PC : pc.css) */
+.set-card { margin-bottom: 14px; background: var(--panel); border-radius: 16px; padding: 0 14px; }
+.set-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 0; }
 .set-row + .set-row { border-top: 1px solid var(--line); }
-.set-row .ico { flex: none; width: 36px; height: 36px; border-radius: 10px; overflow: hidden; display: grid; place-items: center;
-  background: var(--panel2); font-size: 20px; font-weight: 700; }
+.set-row.col { flex-direction: column; align-items: stretch; padding: 16px 0 14px; }
+.set-row .ico { flex: none; width: 36px; height: 36px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: var(--panel2); color: var(--accent); }
 .set-row .ico img { width: 100%; height: 100%; object-fit: cover; }
 .set-row .t { flex: 1; min-width: 0; }
-.set-row .t b { display: block; font-weight: 650; }
-.set-row .t small { color: var(--dim); font-size: 12px; }
-.set-row.add { color: var(--accent); }
-.set-row.add .ico { color: var(--accent); }
-.set-note { margin: 8px 4px 0; font-size: 12px; color: var(--dim); }
-.gamepick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-.gamepick button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 8px 12px; border-radius: 16px;
-  background: var(--panel); border: 2px solid transparent; }
-.gamepick button img { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; opacity: .5; filter: grayscale(.6); }
-.gamepick button small { font-size: 12px; color: var(--accent); font-weight: 650; }
-.gamepick button.on { border-color: var(--accent); }
-.gamepick button.on img { opacity: 1; filter: none; }
-.gamepick button.on small { color: var(--dim); }
-.dcard { display: flex; align-items: center; gap: 12px; margin-top: 22px; padding: 16px; border-radius: 18px; color: #fff;
-  background: linear-gradient(135deg, #5865F2, #3b44c4); box-shadow: 0 6px 22px rgba(88,101,242,.35); }
-.dcard > img { width: 40px; height: 30px; flex: none; }
-.dcard > div { flex: 1; min-width: 0; }
-.dcard b { display: block; font-size: 16px; }
-.dcard small { opacity: .85; font-size: 12px; }
-.dcard button { flex: none; padding: 10px 14px; border-radius: 12px; background: #fff; color: #3b44c4; font-weight: 800; }
-details.alerts { margin-top: 10px; padding: 0 14px 4px; }
-details.alerts summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; list-style: none; cursor: pointer; }
-details.alerts summary::-webkit-details-marker { display: none; }
-details.alerts summary small { color: var(--dim); }
-details.alerts .btn { margin: 4px 0 8px; }
-.set-card .seg { flex: none; }
-.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 12px 0 14px; border-top: 1px solid var(--line); }
-.swatches button { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; font-weight: 650; color: var(--dim); padding: 4px 0; }
-.swatches span { width: 34px; height: 34px; border-radius: 50%; border: 9px solid; box-shadow: 0 0 0 1px var(--line); }
-.swatches button.on { color: var(--text); }
-.swatches button.on span { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.set-row b { font-weight: 650; }
+.set-row .t small { display: block; color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+.set-row .btn, .set-row .seg { flex: none; }
+.set-x { display: flex; align-items: center; gap: 8px; margin: 0 auto; padding: 10px; color: var(--dim); font-size: 13px; }
+.set-x img { width: 20px; height: 20px; border-radius: 5px; }
+
+/* Interrupteur */
+.set-row input.switch[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 46px; height: 28px; margin: 0; padding: 0; border: 0;
+  border-radius: 14px; background: color-mix(in srgb, var(--text) 24%, transparent); cursor: pointer; transition: background .15s; }
+.set-row input.switch[type=checkbox]::before { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.set-row input.switch[type=checkbox]:checked { background: var(--accent); }
+.set-row input.switch[type=checkbox]:checked::before { transform: translateX(18px); background: var(--onaccent); }
+.set-row input.switch[type=checkbox]:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* Thèmes : une petite fenêtre de l'app dans les couleurs de chaque thème */
+.themes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px 8px; }
+.themes label { position: relative; display: grid; gap: 6px; text-align: center; cursor: pointer; }
+.themes input { position: absolute; opacity: 0; }
+.themes small { font-size: 12px; color: var(--dim); }
+.themes .mini { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 8px; background: var(--b); box-shadow: 0 0 0 1px var(--line); }
+.themes .mini::before { content: ""; position: absolute; left: 16%; top: 20%; width: 38%; height: 18%; border-radius: 4px; background: var(--a); }
+.themes .mini::after { content: ""; position: absolute; left: 16%; right: 16%; top: 52%; bottom: 20%; opacity: .3;
+  background: linear-gradient(var(--l) 32%, transparent 32% 68%, var(--l) 68%); }
+.themes input:checked + .mini { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+.themes input:focus-visible + .mini { outline: 2px solid var(--text); outline-offset: 5px; }
+.themes input:checked ~ small { color: var(--text); font-weight: 650; }
+
+/* Liaison Discord en étapes */
+.steps { margin: 16px 0 0; padding-left: 22px; }
+.steps li { margin-bottom: 20px; }
+.steps li::marker { font-weight: 700; color: var(--accent); }
+.steps p { margin: 2px 0 8px; }
+.steps .row { margin-top: 8px; }
+.steps input.search { flex: 1; min-width: 0; margin: 0; }
+.steps .btn { flex: none; }
+@media (prefers-reduced-motion: reduce) { .set-row input.switch[type=checkbox], .set-row input.switch[type=checkbox]::before { transition: none; } }
 
 /* ---- PC (app Rust, rust/) : menu à gauche au lieu des onglets du bas ---- */
 .pc-card { background: var(--panel); border-radius: 16px; padding: 16px; margin-bottom: 14px; }

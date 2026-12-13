@@ -33,6 +33,9 @@ async function riotClientToken(puuid) {
   const t = await call('riotLocal', { path: '/entitlements/v1/token' })
     .catch(() => { throw new Error('Ouvre le Riot Client et connecte-toi sur ce compte, puis réessaie.'); });
   if (puuid && t.subject !== puuid) throw new Error("Ce compte n'est pas celui ouvert dans le Riot Client : connecte-le dans le Riot Client, puis réessaie.");
+  // Le Riot Client peut rendre un jeton périmé : refusé ici, l'appelant passe aux cookies ou à la page Riot (sinon « code 401 »).
+  const check = await http('https://auth.riotgames.com/userinfo', { headers: { Authorization: 'Bearer ' + t.accessToken } }).catch(() => null);
+  if (check && (check.status === 401 || check.status === 403)) throw new Error('Ouvre le Riot Client et connecte-toi sur ce compte, puis réessaie.');
   const loc = await call('riotLocal', { path: '/riotclient/region-locale' }).catch(() => ({}));
   const region = ['na', 'latam', 'br', 'eu', 'ap', 'kr'].find((r) => r === (loc.region || '').toLowerCase()) || 'eu';
   return { access_token: t.accessToken, expires_in: 1800, region, client: true, puuid: t.subject };

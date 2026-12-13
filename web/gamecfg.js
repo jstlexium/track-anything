@@ -13,6 +13,76 @@ const gcQ5 = (v) => ['Basse', 'Moyenne', 'Élevée', 'Épique', 'Cinématique'][
 const gcOn = (v) => (v === 'True' || v === '1' ? 'Activé' : 'Désactivé');
 const VS = 'Settings', FGS = '/Script/FortniteGame.FortGameUserSettings';
 
+// ARK : 4 profils ; les lignes de l'ini moteur (6e colonne = son fichier) sans libellé sont comptées, pas listées. '' = ligne retirée.
+const ARK_PROFILES = [
+  ['potato', 'Potato (ini PvP)', 'Le plus de FPS possible : ni herbe, ni buissons, ni ombres'],
+  ['low', 'Basse qualité', 'Beaucoup de FPS, image encore propre'],
+  ['bal', 'Équilibré', 'Belle image, FPS stables'],
+  ['qual', 'Qualité exceptionnelle', 'Le plus beau possible (très bon PC)'],
+];
+const ARK_S = '/Script/ShooterGame.ShooterGameUserSettings', SG = 'ScalabilityGroups';
+const T = 'True', F = 'False';
+const gcOff = (v) => (v === T ? 'Désactivé' : 'Activé');
+const gcPct = (v) => `${Math.round(v * 100)} %`;
+const gcSg = (label, key, vals) => [label, SG, `sg.${key}Quality`, vals, gcQ4];
+const gcQ4 = (v) => ['Basse', 'Moyenne', 'Élevée', 'Épique'][v] || v;
+// Réglages présents sous le même nom dans les deux ARK.
+const ARK_COMMON = [
+  gcSg('Distance d\'affichage', 'ViewDistance', ['0', '1', '2', '3']),
+  gcSg('Ombres', 'Shadow', ['0', '0', '1', '3']),
+  gcSg('Anticrénelage', 'AntiAliasing', ['0', '1', '2', '3']),
+  gcSg('Post-traitement', 'PostProcess', ['0', '0', '1', '3']),
+  gcSg('Textures', 'Texture', ['0', '1', '2', '3']),
+  gcSg('Effets', 'Effects', ['0', '0', '2', '3']),
+  ['Densité de l\'herbe', ARK_S, 'GroundClutterDensity', ['0.000000', '0.250000', '0.500000', '1.000000'], gcPct],
+  ['Qualité du ciel', ARK_S, 'TrueSkyQuality', ['0.000000', '0.000000', '0.270000', '1.000000'], gcPct],
+  ['Niveau de détail des objets', ARK_S, 'LODScalar', ['0.780000', '0.780000', '1.000000', '1.000000'], gcPct],
+  ['Ombres lointaines', ARK_S, 'bDistanceFieldShadowing', [F, F, F, T], gcOn],
+  ['Occlusion ambiante', ARK_S, 'bUseSSAO', [F, F, T, T], gcOn],
+  ['Matériaux haute qualité', ARK_S, 'HighQualityMaterials', [F, F, T, T], gcOn],
+  ['Surfaces haute qualité', ARK_S, 'HighQualitySurfaces', [F, F, T, T], gcOn],
+  ['Effets visuels allégés', ARK_S, 'bLowQualityVFX', [T, T, F, F], gcOn],
+  ['Modèles haute qualité', ARK_S, 'bHighQualityLODs', [F, F, F, T], gcOn],
+  ['Chargement lointain du décor', ARK_S, 'bExtraLevelStreamingDistance', [F, F, F, T], gcOn],
+  ['Décor lointain allégé', ARK_S, 'bUseLowQualityLevelStreaming', [T, T, F, F], gcOn],
+  ['Filtrage anisotrope', ARK_S, 'bHighQualityAnisotropicFiltering', [F, F, T, T], gcOn],
+  ['Bloom', ARK_S, 'bDisableBloom', [T, T, F, F], gcOff],
+  ['Rayons de lumière', ARK_S, 'bDisableLightShafts', [T, T, F, F], gcOff],
+  ['Grain de pellicule', ARK_S, 'bFilmGrain', [F, F, F, F], gcOn],
+];
+/** Lignes d'ini moteur : [libellé, section, clé, valeurs, texte, fichier]. */
+const gcIni = (file, sec, pre, vals, txt) => txt.trim().split(/\s+/).map((l) => {
+  const [k, v] = l.split('=');
+  return [null, sec, pre + k, vals(v), String, file];
+});
+// Evolved : choisi dans les ini PvP de la communauté (BaseDeviceProfiles.ini). Laissés de côté exprès : ShowFlag.GameplayDebug et
+// ShowFlag.Splines (cachent projectiles et faisceaux des largages), foliage.CullAll (cache les rochers, voit à travers des murs).
+const ASE_DEV = 'Windows DeviceProfile';
+const ASE_INI = gcIni('ase-ini', ASE_DEV, '+CVars=', (v) => [v, '', '', ''], `
+  FX.MaxCPUParticlesPerEmitter=2 r.ViewDistanceScale=0 r.DetailMode=0 r.MaxAnisotropy=0 r.oneframethreadlag=1 r.TriangleOrderOptimization=1
+  r.ShadowQuality=0 r.Shadow.CSM.MaxCascades=1 r.Shadow.CSM.TransitionScale=0 r.Shadow.DistanceScale=0.1 r.Shadow.MaxResolution=2
+  r.Shadow.MinResolution=2 r.Shadow.RadiusThreshold=0.1 r.LightShaftQuality=0 r.LightShafts=0 r.LightFunctionQuality=0 r.EarlyZPass=0
+  r.HZBOcclusion=0 r.Atmosphere=0 r.TrueSkyQuality=0 r.ReflectionEnvironment=0 r.RefractionQuality=0 r.SSR.Quality=0 r.SSS.SampleSet=0
+  r.SSS.Scale=0 r.AmbientOcclusionLevels=0 r.AOTrimOldRecordsFraction=0 r.SSAOSmartBlur=0 r.BloomQuality=0 r.LensFlareQuality=0
+  r.DepthOfFieldQuality=0 r.MotionBlurQuality=0 r.PostProcessAAQuality=0 r.SceneColorFringeQuality=0 r.SceneColorFringe.Max=0
+  r.TonemapperQuality=0 r.UpsampleQuality=0 r.ExposureOffset=0.3 r.DefaultFeature.AmbientOcclusion=False r.DefaultFeature.AntiAliasing=0
+  r.DefaultFeature.AutoExposure=False r.DefaultFeature.Bloom=False r.DefaultFeature.LensFlare=False r.DefaultFeature.MotionBlur=False
+  ShowFlag.AmbientOcclusion=0 ShowFlag.AntiAliasing=0 ShowFlag.TemporalAA=0 ShowFlag.Atmosphere=0 ShowFlag.AtmosphericFog=0
+  ShowFlag.Bloom=0 ShowFlag.CameraImperfections=0 ShowFlag.ColorGrading=0 ShowFlag.Decals=0 ShowFlag.DeferredLighting=0
+  ShowFlag.DepthOfField=0 ShowFlag.Diffuse=0 ShowFlag.DirectLighting=0 ShowFlag.DirectionalLights=0 ShowFlag.DistanceFieldAO=0
+  ShowFlag.EyeAdaptation=0 ShowFlag.LensFlares=0 ShowFlag.Lighting=0 ShowFlag.LightShafts=0 ShowFlag.MotionBlur=0 ShowFlag.PointLights=0
+  ShowFlag.PostProcessing=0 ShowFlag.ReflectionEnvironment=0 ShowFlag.Refraction=0 ShowFlag.SkyLighting=0 ShowFlag.Specular=0
+  ShowFlag.SpotLights=0 ShowFlag.Tonemapper=0 ShowFlag.Vignette=0`);
+// Ascended (Engine.ini) : Lumen, nuages et brouillard volumétriques, ombres virtuelles coupés en Potato et Basse ; le reste en Potato.
+const ASA_INI = [
+  ...gcIni('asa-ini', 'SystemSettings', '', (v) => [v, v, '', ''], `
+    r.DynamicGlobalIlluminationMethod=0 r.ReflectionMethod=0 r.Lumen.DiffuseIndirect.Allow=0 r.Lumen.Reflections.Allow=0
+    r.VolumetricFog=0 r.Shadow.Virtual.Enable=0 r.ContactShadows=0 r.Water.SingleLayer.Reflection=0`),
+  ...gcIni('asa-ini', 'SystemSettings', '', (v) => [v, '', '', ''], `
+    r.Shadow.CSM.MaxCascades=0 r.MaterialQualityLevel=0 r.AmbientOcclusionLevels=0 r.SSR.Quality=0 r.BloomQuality=0 r.LensFlareQuality=0
+    r.DepthOfFieldQuality=0 r.MotionBlurQuality=0 r.SceneColorFringeQuality=0 r.LightShaftQuality=0 r.FilmGrain=0 grass.sizeScale=0`),
+];
+
 // rows : [libellé, section, clé, [compétitif, équilibré, qualité] (null = pas touché), texte de la valeur].
 // manual : [réglage, compétitif, qualité] à faire dans le jeu (pas dans un fichier sûr). keys : [action, touche, pourquoi].
 const GAME_CFG = {
@@ -116,6 +186,73 @@ const GAME_CFG = {
     tips: [
       'Steam › Apex › Propriétés › Options de lancement : « -novid » saute la vidéo d\'intro.',
       'Les profils ne touchent pas à ta sensi ni à ton champ de vision.',
+    ],
+  },
+  ase: {
+    name: 'ARK: Survival Evolved', file: true, profiles: ARK_PROFILES,
+    note: 'Ferme ARK avant d\'appliquer. Potato modifie aussi l\'ini PvP du jeu (Engine\\Config\\BaseDeviceProfiles.ini) ; les autres profils retirent ces lignes. Une mise à jour ou une vérification des fichiers Steam peut l\'effacer : applique alors de nouveau.',
+    rows: [
+      ['Échelle de résolution', SG, 'sg.ResolutionQuality', ['75', '90', '100', '100'], (v) => `${v} %`],
+      ...ARK_COMMON,
+      gcSg('Ciel', 'TrueSky', ['0', '0', '1', '3']),
+      gcSg('Végétation au sol', 'GroundClutter', ['0', '0', '1', '3']),
+      gcSg('Ombres du terrain', 'HeightFieldShadow', ['0', '0', '1', '3']),
+      ['Occlusion ambiante lointaine', ARK_S, 'bUseDistanceFieldAmbientOcclusion', [F, F, F, T], gcOn],
+      ['Étalonnage des couleurs', ARK_S, 'bEnableColorGrading', [F, F, T, T], gcOn],
+      ['Animations allégées', ARK_S, 'bLowQualityAnimations', [T, T, F, F], gcOn],
+      ['Flou de mouvement', ARK_S, 'bMotionBlur', [F, F, F, F], gcOn],
+      ['Synchro verticale', ARK_S, 'bUseVSync', [F, F, F, F], gcOn],
+      ['Fougères et buissons', ASE_DEV, '+CVars=foliage.UseOcclusionType', ['0', '', '', ''], () => 'Supprimés', 'ase-ini'],
+      ...ASE_INI,
+    ],
+    // Une ligne par profil, à coller dans Steam : -sm4, -d3d10, -nomansky et -lowmemory baissent la qualité.
+    launch: ['-USEALLAVAILABLECORES -sm4 -d3d10 -nomansky -lowmemory -novsync', '-USEALLAVAILABLECORES -sm4 -d3d10 -nomansky -lowmemory -novsync',
+      '-USEALLAVAILABLECORES -novsync', '-USEALLAVAILABLECORES -novsync'],
+    manual: [
+      ['Tremblement de caméra', '0', 'Au choix'],
+      ['Mode d\'affichage', 'Plein écran', 'Plein écran'],
+    ],
+    keys: [],
+    tips: [
+      'Potato fait aussi disparaître certains rochers, perles, cristaux et nœuds de métal : pour récolter, passe en « Basse qualité ».',
+      'Encore flou ? Remonte l\'échelle de résolution à 100 % dans le jeu : c\'est le réglage qui coûte le plus de FPS.',
+      'Les serveurs non officiels ont leurs propres règles sur les ini : vérifie avant de jouer en PvP.',
+    ],
+  },
+  asa: {
+    name: 'ARK: Survival Ascended', file: true, profiles: ARK_PROFILES,
+    note: 'Ferme ARK avant d\'appliquer. Potato et Basse qualité modifient aussi Engine.ini (Lumen, nuages, brouillard) ; les autres profils retirent ces lignes. Si le jeu les efface, applique de nouveau.',
+    rows: [
+      ...ARK_COMMON,
+      gcSg('Illumination globale', 'GlobalIllumination', ['0', '1', '2', '3']),
+      gcSg('Reflets', 'Reflection', ['0', '0', '1', '3']),
+      gcSg('Feuillage', 'Foliage', ['0', '0', '2', '3']),
+      gcSg('Matières', 'Shading', ['0', '0', '2', '3']),
+      gcSg('Terrain', 'Landscape', ['0', '1', '2', '3']),
+      ['Graphismes avancés', ARK_S, 'AdvancedGraphicsQuality', ['0', '1', '2', '3'], gcQ4],
+      ['Toutes les ombres', ARK_S, 'bDisableShadows', [T, F, F, F], gcOff],
+      ['Feuillage et eau qui réagissent', ARK_S, 'bEnableFluidInteraction', [F, F, F, T], gcOn],
+      ['Traces de pas', ARK_S, 'bEnableFootstepDecals', [F, F, F, T], gcOn],
+      ['Flou de mouvement', ARK_S, 'bUserMotionBlur', [F, F, F, F], gcOn],
+      ['Synchro verticale', ARK_S, 'VSyncModeType', ['0', '0', '0', '0'], gcOn],
+      ['Herbe', 'SystemSettings', 'grass.densityScale', ['0', '', '', ''], () => 'Supprimée', 'asa-ini'],
+      ['Fougères et buissons', 'SystemSettings', 'foliage.DensityScale', ['0', '', '', ''], () => 'Le moins possible', 'asa-ini'],
+      ['Nuages volumétriques', 'SystemSettings', 'r.VolumetricCloud', ['0', '0', '', ''], gcOn, 'asa-ini'],
+      ['Finesse des modèles (Nanite)', 'SystemSettings', 'r.Nanite.MaxPixelsPerEdge', ['4', '2', '', ''], (v) => (v === '4' ? 'Très réduite' : 'Réduite'), 'asa-ini'],
+      ...ASA_INI,
+    ],
+    manual: [
+      ['Upscaling', 'DLSS (carte RTX) ou FSR, mode Performance', 'DLAA ou DLSS Qualité'],
+      ['Génération d\'images', 'Désactivée en PvP (ajoute de la latence)', 'Au choix'],
+      ['Tremblement de caméra', '0', 'Au choix'],
+      ['Mode d\'affichage', 'Plein écran', 'Plein écran'],
+    ],
+    keys: [],
+    tips: [
+      'Aucune option de lancement Steam à mettre : celles d\'Evolved ne sont pas faites pour ce jeu.',
+      'Le studio bloque au fil des mises à jour les commandes qui avantagent en PvP : l\'herbe ou les buissons peuvent rester malgré Potato.',
+      'Ascended demande beaucoup plus que Evolved : sur un PC moyen, l\'upscaling compte autant que le profil.',
+      'Grottes ou fonds marins gris ou trop sombres ? Passe en « Équilibré » : Lumen et le brouillard reviennent.',
     ],
   },
   cs2: {
@@ -245,10 +382,18 @@ console.assert(gcSet(GAME_CFG.fortnite, 1).every((r) => r[1] !== 'PreferredFeatu
 async function renderGameCfg(id) {
   const g = GAME_CFG[id];
   const canApply = window.PC && g.file;
+  const profiles = g.profiles || GC_PROFILES;
   const out = [];
-  let state = null;
+  // Un jeu peut avoir plusieurs fichiers (ARK) : leurs états sont réunis, il les faut tous pour appliquer.
+  const files = g.rows ? [...new Set(g.rows.map((r) => r[5] || id))] : [];
+  const ofFile = (f) => (r) => (r[5] || id) === f;
+  let state = null, states = [];
   if (canApply) {
-    state = await call('gc.find', { id, keys: g.rows.map((r) => [r[1], r[2]]) }).catch((e) => ({ error: e.message }));
+    try {
+      states = await Promise.all(files.map((f) => call('gc.find', { id: f, keys: g.rows.filter(ofFile(f)).map((r) => [r[1], r[2]]) })));
+      state = { path: states.every((s) => s.path) && states.map((s) => s.path).join('\n'), running: states[0].running,
+        backup: (states.find((s) => s.backup) || {}).backup, values: Object.assign({}, ...states.map((s) => s.values)) };
+    } catch (e) { state = { error: e.message }; }
   }
   const status = h('p.small', { style: { color: 'var(--accent)', minHeight: '18px' } });
   const btns = [];
@@ -262,40 +407,54 @@ async function renderGameCfg(id) {
     const found = state && state.path;
     out.push(h('div.pc-card',
       h('div.cap', 'Fichier de réglages'),
-      h('p.small.muted', found ? state.path : (state && state.error) || 'Introuvable : lance le jeu une fois sur ce PC, puis reviens ici.'),
+      h('p.small.muted', { style: { whiteSpace: 'pre-line' } }, found ? state.path : (state && state.error) || 'Introuvable : lance le jeu une fois sur ce PC, puis reviens ici.'),
       state && state.running ? h('p.small', { style: { color: 'var(--accent)' } }, `${tr('Le jeu est lancé : ferme-le pour appliquer un profil.')}`) : null,
       h('p.small.muted', g.note),
       state && state.backup ? h('div.row',
         h('span.small.muted.grow', `${tr('Copie d\'origine gardée le')} ${new Date(state.backup).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' })}`),
         btns[btns.push(h('button.btn.ghost.small', { onclick: () => run(async () => {
-          await call('gc.restore', { id });
+          for (const [i, f] of files.entries()) if (states[i].backup) await call('gc.restore', { id: f });
           status.textContent = tr('Réglages d\'origine remis.');
         }) }, '↺ Remettre mes réglages d\'origine')) - 1]) : null,
       status));
   }
 
   if (g.rows) {
-    out.push(h('div.gc-profiles', GC_PROFILES.map(([pid, name, desc], i) => {
+    out.push(h('div.gc-profiles', profiles.map(([pid, name, desc], i) => {
       const cur = state && state.values;
-      const active = cur && g.rows.every((r) => r[3][i] == null || cur[r[2]] === r[3][i]);
+      const active = cur && g.rows.every((r) => r[3][i] == null || (cur[r[2]] || '') === r[3][i]);
+      const hidden = g.rows.filter((r) => !r[0] && r[3][i]).length;
       const btn = canApply ? h('button.btn.small', { disabled: !(state && state.path) || state.running || active,
         onclick: () => run(async () => {
-          const n = await call('gc.apply', { id, set: gcSet(g, i) });
+          let n = 0;
+          for (const f of files) n += await call('gc.apply', { id: f, set: gcSet({ rows: g.rows.filter(ofFile(f)) }, i) });
           status.textContent = `${tr('Profil')} ${tr(name)} ${tr('appliqué')} (${n} ${tr('réglages')}). ${tr('Lance le jeu pour voir.')}`;
         }) }, active ? 'Actif' : 'Appliquer') : null;
       if (btn) btns.push(btn);
       return h('div.pc-card.gc-prof',
         h('div.row', h('div.grow', h('div.cap', name), h('div.small.muted', desc)), btn),
-        h('ul.small.gc-list', g.rows.filter((r) => r[3][i] != null).map((r) => h('li',
-          h('span.muted', r[0]), h('b', tr(r[4](r[3][i])))))));
+        h('ul.small.gc-list', g.rows.filter((r) => r[0] && r[3][i]).map((r) => h('li',
+          h('span.muted', r[0]), h('b', tr(r[4](r[3][i]))))),
+          hidden ? h('li', h('span.muted', 'Autres lignes ini (ombres, lumières, effets)'), h('b', String(hidden))) : null));
     })));
   }
 
+  if (g.launch) {
+    out.push(h('div.pc-card',
+      h('div.cap', 'Options de lancement Steam'),
+      h('p.small.muted', 'L\'app ne peut pas les mettre elle-même. Dans Steam : clic droit sur le jeu › Propriétés › Options de lancement. Remplace toute la ligne quand tu changes de profil : celles de Potato et Basse qualité enlèvent ombres, lumières et ciel.'),
+      h('table.gc-table', profiles.map(([, name], i) => h('tr', h('td.muted', name), h('td', g.launch[i]),
+        h('td', h('button.btn.ghost.small', { onclick: async (e) => {
+          const b = e.currentTarget;
+          const ok = await navigator.clipboard.writeText(g.launch[i]).then(() => true, () => false);
+          b.textContent = tr(ok ? 'Copié' : 'Copie impossible');
+        } }, 'Copier')))))));
+  }
   if (g.manual && g.manual.length) {
     out.push(h('div.pc-card',
       h('div.cap', g.rows ? 'À régler dans le jeu' : 'Réglages conseillés (à faire dans le jeu)'),
       h('table.gc-table',
-        h('tr', h('th', 'Réglage'), h('th', 'Compétitif'), h('th', 'Qualité visuelle')),
+        h('tr', h('th', 'Réglage'), h('th', profiles[0][1]), h('th', profiles[profiles.length - 1][1])),
         g.manual.map(([a, b, c]) => h('tr', h('td.muted', a), h('td', b), h('td', c))))));
   }
   if (g.keys && g.keys.length) {

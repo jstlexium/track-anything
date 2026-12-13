@@ -66,6 +66,7 @@ const PREFS = (() => {
     lang: p.lang === 'en' ? 'en' : 'fr', theme: PALETTES.some((x) => x.id === theme) ? theme : 'ambre',
     games: Array.isArray(p.games) ? p.games : ['valorant', 'fortnite'], // onglets du bas affichés (Réglages toujours)
     scanned: !!p.scanned, // vrai une fois games rempli par le scan des jeux installés (premier lancement)
+    presence: p.presence !== false, // PC : Rich Presence Discord (rust/src/presence.rs)
     stats: p.stats !== false, // statistiques anonymes (ping de présence, voir ping() plus bas)
   };
 })();
@@ -454,6 +455,7 @@ async function start() {
   go(saved[0], saved[1]);
   if (NATIVE) { ping(); setInterval(ping, 10 * 6e4); }
   if (window.PC) {
+    call('presence.on', { on: PREFS.presence }).catch(() => {});
     for (const g of ['valorant', 'fortnite']) {
       let r = {};
       try { r = JSON.parse(localStorage.getItem('presence-' + g)) || {}; } catch { /* ancien format : texte seul, relu à la prochaine Carrière */ }

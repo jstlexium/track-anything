@@ -636,7 +636,7 @@ GAMES.push({
   tabs: [
     { id: 'shop', label: 'Boutique', icon: '', render: renderFnShop },
     // PC : onglet « Sauver le monde » de l'ancienne app (GamesPage.xaml).
-    window.PC && { id: 'stw', label: 'Sauver le monde', icon: '', render: async () => h('div.pc-card', { style: { maxWidth: '640px' } },
+    window.PC && { id: 'stw', label: 'Sauver le monde', icon: '', render: async () => h('div.pc-card',
       h('div.cap', 'Missions V-Bucks de Sauver le monde'),
       h('p.small.muted', "Pas encore disponible dans l'app : FortniteDB n'a pas d'API publique (son site bloque les programmes), et Epic ne donne les missions de Sauver le monde qu'à un compte Epic connecté."),
       h('p.small.muted', "En attendant, FortniteDB s'ouvre dans ton navigateur avec les missions du jour."),

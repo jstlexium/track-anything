@@ -11,6 +11,7 @@ if (window.PC) (() => {
     valorant: 'Boutiques et infos du jour de tes jeux, mises à jour toutes seules',
     fortnite: 'Boutiques et infos du jour de tes jeux, mises à jour toutes seules',
     sens: 'Convertis ta sensi d\'un jeu à l\'autre, au cm/360 près',
+    binds: 'Garde tes touches et ta sensi, et remets-les sur un autre compte',
     gcfg: 'Les meilleurs réglages de chaque jeu, appliqués en un clic',
     settings: "Tes jeux, tes comptes, les alertes Discord et l'apparence",
   };
@@ -86,7 +87,7 @@ if (window.PC) (() => {
     if (open.pc) kids.push(...pcs.map(nav));
     kids.push(group('games', 'JEUX', !state.game.pc && state.game.id !== 'settings'));
     if (open.games) kids.push(...games.map(nav));
-    // Jeux cachés : ouvre Paramètres › Mes jeux.
+    // Jeux cachés : ouvre Paramètres › Jeux.
     if (open.games && list.length < GAMES.length) kids.push(h('button.nav.add', { title: tr('Choisis les jeux du menu dans les Paramètres'), onclick: () => go('settings') }, G(0xE710), h('span.lbl', 'Ajouter un jeu')));
     $('tabs').replaceChildren(...kids);
     settingsNav.classList.toggle('on', state.game.id === 'settings');

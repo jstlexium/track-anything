@@ -4,7 +4,7 @@
 // Protocole IPC : pipe \\.\pipe\discord-ipc-N, trames = opcode u32 LE + longueur u32 LE + JSON.
 // Images : URL https directes (Discord les relaie), sauf ICON = Art Asset du Developer Portal.
 use serde_json::{json, Value};
-use std::{collections::HashMap, fs::File, io::{Read, Write}, sync::Mutex, thread, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::HashMap, fs::File, io::{Read, Write}, sync::{atomic::{AtomicBool, Ordering}, Mutex}, thread, time::{Duration, SystemTime, UNIX_EPOCH}};
 
 const CLIENT_ID: &str = "1579093133306757173"; // application du bot Track Anything (Developer Portal)
 const ICON: &str = "pp_rose"; // clé Art Asset (Developer Portal → Rich Presence → Art Assets)
@@ -17,6 +17,9 @@ const GAMES: &[(&str, &str, &[&str], &str)] = &[
     ("fortnite", "Fortnite", &["FortniteClient-Win64-Shipping.exe"], "fortnite.png"),
     ("apex", "Apex Legends", &["r5apex.exe", "r5apex_dx12.exe"], ""),
 ];
+
+/// Réglage « Rich Presence » (Paramètres, gardé par le JS) : coupé tant que le JS ne l'a pas envoyé au lancement.
+pub static ON: AtomicBool = AtomicBool::new(false);
 
 /// Rang par jeu : (texte, URL de l'icône).
 static RANKS: Mutex<Option<HashMap<String, (String, String)>>> = Mutex::new(None);
@@ -184,6 +187,7 @@ fn recv(p: &mut File) -> std::io::Result<Value> {
     Ok(serde_json::from_slice(&body).unwrap_or_default())
 }
 
+/// Rend Ok seulement quand le réglage est coupé : le pipe se ferme, Discord efface l'activité.
 fn session(start: u64) -> std::io::Result<()> {
     let mut p = (0..10)
         .find_map(|i| File::options().read(true).write(true).open(format!(r"\\.\pipe\discord-ipc-{i}")).ok())
@@ -201,7 +205,10 @@ fn session(start: u64) -> std::io::Result<()> {
         if r["evt"] == "ERROR" {
             return Err(std::io::Error::other(r["data"].to_string()));
         }
-        thread::sleep(Duration::from_secs(10));
+        for _ in 0..10 {
+            if !ON.load(Ordering::Relaxed) { return Ok(()); }
+            thread::sleep(Duration::from_secs(1));
+        }
     }
     Ok(())
 }
@@ -209,8 +216,9 @@ fn session(start: u64) -> std::io::Result<()> {
 pub fn start() {
     let start = now();
     thread::spawn(move || loop {
-        _ = session(start);
-        thread::sleep(Duration::from_secs(20)); // Discord fermé ou relancé : on réessaie.
+        // Discord fermé ou relancé : on réessaie après 20 s.
+        let failed = ON.load(Ordering::Relaxed) && session(start).is_err();
+        thread::sleep(Duration::from_secs(if failed { 20 } else { 1 }));
     });
 }
 
@@ -268,12 +276,15 @@ mod tests {
         }
     }
 
-    // Discord doit tourner : la session tient (pas d'erreur) 5 s, l'activité doit apparaître.
+    // Discord doit tourner : la session tient (pas d'erreur) 5 s, l'activité doit apparaître ; réglage coupé : elle s'arrête sans erreur.
     #[test]
     #[ignore]
     fn live() {
+        super::ON.store(true, super::Ordering::Relaxed);
         let h = std::thread::spawn(|| super::session(1));
         std::thread::sleep(std::time::Duration::from_secs(5));
         assert!(!h.is_finished(), "{:?}", h.join().unwrap());
+        super::ON.store(false, super::Ordering::Relaxed);
+        assert!(h.join().unwrap().is_ok());
     }
 }

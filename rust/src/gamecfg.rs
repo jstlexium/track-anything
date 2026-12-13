@@ -1,24 +1,49 @@
 // Réglages en jeu : trouve le fichier de config d'un jeu sur ce PC, le sauvegarde, y écrit un profil, le restaure.
 // On ne touche qu'aux fichiers que le jeu lit au lancement (jamais au jeu en marche) : rien que l'anti-triche voie.
 use serde_json::{json, Value};
-use std::{fs, path::PathBuf};
+use std::{fs, path::{Path, PathBuf}};
 
-fn env(k: &str) -> PathBuf {
+pub(crate) fn env(k: &str) -> PathBuf {
     PathBuf::from(std::env::var(k).unwrap_or_default())
 }
 
 /// (exécutables du jeu, format) ; format "ini" = [section] clé=valeur, "kv" = "clé" "valeur" (Valve).
-fn game(id: &str) -> Option<(&'static [&'static str], &'static str)> {
+pub(crate) fn game(id: &str) -> Option<(&'static [&'static str], &'static str)> {
     Some(match id {
         "valorant" => (&["VALORANT-Win64-Shipping.exe", "VALORANT.exe"], "ini"),
         "fortnite" => (&["FortniteClient-Win64-Shipping.exe", "FortniteLauncher.exe"], "ini"),
         "apex" => (&["r5apex.exe", "r5apex_dx12.exe"], "kv"),
+        // ARK : deux fichiers par jeu, les réglages du menu et l'ini moteur (« -ini »), chacun avec sa sauvegarde.
+        "ase" | "ase-ini" => (&["ShooterGame.exe", "ShooterGame_BE.exe"], "ini"),
+        "asa" | "asa-ini" => (&["ArkAscended.exe", "ArkAscended_BE.exe"], "ini"),
         _ => return None,
     })
 }
 
+/// Valeurs d'une clé dans un texte `"clé" "valeur"` (vdf Steam) ou `"clé": "valeur"` (JSON Epic), doubles barres obliques inverses décodées.
+pub(crate) fn quoted(text: &str, key: &str) -> Vec<PathBuf> {
+    text.lines().filter(|l| kv_key(l) == Some(key))
+        .filter_map(|l| l.split('"').nth(3).map(|v| PathBuf::from(v.replace(r"\\", r"\")))).collect()
+}
+
+/// Dossier de Steam.
+pub(crate) fn steam() -> PathBuf {
+    use crate::reg;
+    reg::read(reg::HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath").map(PathBuf::from)
+        .unwrap_or_else(|| env("ProgramFiles(x86)").join("Steam"))
+}
+
+/// Dossier d'un jeu installé par Steam (toutes les bibliothèques) ou Epic, reconnu à son exécutable.
+fn installed(steam_dir: &str, exe: &str) -> Option<PathBuf> {
+    let libs = fs::read_to_string(steam().join(r"steamapps\libraryfolders.vdf")).unwrap_or_default();
+    let epic = fs::read_dir(env("ProgramData").join(r"Epic\EpicGamesLauncher\Data\Manifests")).into_iter().flatten().flatten()
+        .filter_map(|f| fs::read_to_string(f.path()).ok()).flat_map(|t| quoted(&t, "InstallLocation"));
+    quoted(&libs, "path").into_iter().map(|l| l.join(r"steamapps\common").join(steam_dir)).chain(epic)
+        .find(|d| d.join(r"ShooterGame\Binaries\Win64").join(exe).is_file())
+}
+
 /// Fichier de config du jeu sur ce PC (chemins standard, valables sur tout PC Windows).
-fn locate(id: &str) -> Option<PathBuf> {
+pub(crate) fn locate(id: &str) -> Option<PathBuf> {
     let p = match id {
         // Un dossier par compte (<puuid>-<région>) ; le dernier compte connecté est dans RiotLocalMachine.ini.
         "valorant" => {
@@ -33,6 +58,10 @@ fn locate(id: &str) -> Option<PathBuf> {
         }
         "fortnite" => env("LOCALAPPDATA").join(r"FortniteGame\Saved\Config\WindowsClient\GameUserSettings.ini"),
         "apex" => env("USERPROFILE").join(r"Saved Games\Respawn\Apex\local\videoconfig.txt"),
+        "ase" => installed("ARK", "ShooterGame.exe")?.join(r"ShooterGame\Saved\Config\WindowsNoEditor\GameUserSettings.ini"),
+        "ase-ini" => installed("ARK", "ShooterGame.exe")?.join(r"Engine\Config\BaseDeviceProfiles.ini"),
+        "asa" => installed("ARK Survival Ascended", "ArkAscended.exe")?.join(r"ShooterGame\Saved\Config\Windows\GameUserSettings.ini"),
+        "asa-ini" => installed("ARK Survival Ascended", "ArkAscended.exe")?.join(r"ShooterGame\Saved\Config\Windows\Engine.ini"),
         _ => return None,
     };
     p.is_file().then_some(p)
@@ -40,6 +69,23 @@ fn locate(id: &str) -> Option<PathBuf> {
 
 fn backup_path(id: &str) -> PathBuf {
     env("LOCALAPPDATA").join(r"ManageEverything\game-settings").join(format!("{id}.orig"))
+}
+
+/// Texte du fichier et true s'il est en UTF-16 : ARK Evolved l'écrit ainsi dès qu'un nom contient un accent.
+pub(crate) fn read_text(p: &Path) -> std::io::Result<(String, bool)> {
+    let b = fs::read(p)?;
+    if let Some(b) = b.strip_prefix(&[0xFF, 0xFE]) {
+        let u: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        return Ok((String::from_utf16(&u).map_err(std::io::Error::other)?, true));
+    }
+    Ok((String::from_utf8(b).map_err(std::io::Error::other)?, false))
+}
+
+pub(crate) fn write_text(p: &Path, text: &str, utf16: bool) -> std::io::Result<()> {
+    if !utf16 {
+        return fs::write(p, text);
+    }
+    fs::write(p, "\u{feff}".encode_utf16().chain(text.encode_utf16()).flat_map(u16::to_le_bytes).collect::<Vec<u8>>())
 }
 
 pub(crate) fn running(exes: &[&str]) -> bool {
@@ -53,7 +99,7 @@ pub(crate) fn running(exes: &[&str]) -> bool {
 pub fn find(id: &str, keys: &[(String, String)]) -> Result<Value, String> {
     let (exes, fmt) = game(id).ok_or("jeu non pris en charge")?;
     let path = locate(id);
-    let text = path.as_ref().and_then(|p| fs::read_to_string(p).ok()).unwrap_or_default();
+    let text = path.as_ref().and_then(|p| read_text(p).ok()).unwrap_or_default().0;
     let values: serde_json::Map<String, Value> = keys.iter()
         .filter_map(|(sec, k)| get(&text, fmt, sec, k).map(|v| (k.clone(), json!(v)))).collect();
     let bak = fs::metadata(backup_path(id)).and_then(|m| m.modified()).ok()
@@ -61,27 +107,27 @@ pub fn find(id: &str, keys: &[(String, String)]) -> Result<Value, String> {
     Ok(json!({ "path": path, "running": running(exes), "backup": bak, "values": values }))
 }
 
-/// Écrit chaque [section, clé, valeur] ; garde d'abord une copie du fichier d'origine (une seule fois).
+/// Écrit chaque [section, clé, valeur] (valeur vide = ligne retirée, format ini) ; garde d'abord une copie du fichier d'origine (une seule fois).
 pub fn apply(id: &str, set: &[(String, String, String)]) -> Result<Value, String> {
     let (exes, fmt) = game(id).ok_or("jeu non pris en charge")?;
     if running(exes) {
         return Err("Ferme le jeu d'abord : il réécrit ses réglages en quittant.".into());
     }
     let path = locate(id).ok_or("Fichier de réglages introuvable : lance le jeu une fois, puis réessaie.")?;
-    let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || "_.:/ ".contains(c));
+    let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || "_.:/ +=".contains(c));
     if set.iter().any(|(s, k, v)| !(s.is_empty() || ok(s)) || !ok(k) || v.contains(['\r', '\n', '"'])) {
         return Err("réglage refusé".into());
     }
-    let mut text = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let (mut text, utf16) = read_text(&path).map_err(|e| e.to_string())?;
     let bak = backup_path(id);
     if !bak.exists() {
         fs::create_dir_all(bak.parent().unwrap()).map_err(|e| e.to_string())?;
         fs::copy(&path, &bak).map_err(|e| e.to_string())?;
     }
     for (sec, k, v) in set {
-        text = put(&text, fmt, sec, k, v);
+        text = if v.is_empty() { del(&text, sec, k) } else { put(&text, fmt, sec, k, v) };
     }
-    fs::write(&path, text).map_err(|e| format!("{e} (fichier en lecture seule ?)"))?;
+    write_text(&path, &text, utf16).map_err(|e| format!("{e} (fichier en lecture seule ?)"))?;
     Ok(json!(set.len()))
 }
 
@@ -164,9 +210,49 @@ fn put(text: &str, fmt: &str, sec: &str, key: &str, val: &str) -> String {
     lines.join(eol) + eol
 }
 
+/// Retire la ligne `clé=…` d'une section ini.
+fn del(text: &str, sec: &str, key: &str) -> String {
+    let eol = nl(text);
+    let mut lines: Vec<&str> = text.lines().collect();
+    if let Some((a, b)) = section(&lines, sec) {
+        if let Some(i) = (a..b).find(|&i| lines[i].strip_prefix(key).is_some_and(|r| r.starts_with('='))) {
+            lines.remove(i);
+        }
+    }
+    lines.join(eol) + eol
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ARK Evolved : lignes « +CVars=nom=valeur », ajoutées puis retirées sans toucher au reste.
+    #[test]
+    fn ark_cvars() {
+        let t = "[Windows DeviceProfile]\r\nDeviceType=Windows\r\nBaseProfileName=\r\n\r\n[IOS DeviceProfile]\r\n+CVars=r.BloomQuality=0\r\n";
+        let (s, k) = ("Windows DeviceProfile", "+CVars=r.BloomQuality");
+        let p = put(t, "ini", s, k, "0");
+        assert!(p.contains("BaseProfileName=\r\n+CVars=r.BloomQuality=0\r\n\r\n[IOS"), "{p}");
+        assert_eq!(get(&p, "ini", s, k).as_deref(), Some("0"));
+        assert_eq!(del(&p, s, k), t);
+        assert_eq!(del(t, s, k), t);
+    }
+
+    #[test]
+    fn utf16_kept() {
+        let p = std::env::temp_dir().join("ta-gamecfg-utf16.ini");
+        for utf16 in [true, false] {
+            write_text(&p, "[A]\r\nnom=Évolué\r\n", utf16).unwrap();
+            assert_eq!(read_text(&p).unwrap(), ("[A]\r\nnom=Évolué\r\n".to_string(), utf16));
+        }
+        fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn install_paths() {
+        assert_eq!(quoted("\t\t\"path\"\t\t\"D:\\\\Jeux\\\\Steam\"\n", "path"), [PathBuf::from(r"D:\Jeux\Steam")]);
+        assert_eq!(quoted("\t\"InstallLocation\": \"C:\\\\Epic Games\\\\ARK\",\n", "InstallLocation"), [PathBuf::from(r"C:\Epic Games\ARK")]);
+    }
 
     // Fichiers réels de ce PC (Valorant et Apex installés) : la sensi doit se lire.
     #[test]

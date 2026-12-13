@@ -460,3 +460,17 @@ html.pc .vplayer .grid3 .tile .name { font-size: 13px !important; }
 
 html.pc .vmatch .rr { display: flex; align-items: center; justify-content: center; gap: 6px; }
 html.pc .vmatch .rr .rkic { width: 26px; height: 26px; }
+
+/* ---- Paramètres ---- */
+html.pc .set-card { border: 1px solid var(--border); border-radius: 8px; padding: 0 16px; }
+html.pc .set-row .ico { width: 32px; height: 32px; border-radius: 6px; }
+html.pc .set-row b { font-weight: 600; }
+html.pc .set-row .t small { font-size: 12px; }
+html.pc .set-row .seg { border-radius: 6px; }
+html.pc .set-row .seg button { padding: 4px 14px; border-radius: 4px; font-weight: 600; }
+html.pc .set-row .btn.key { min-width: 64px; font-weight: 600; }
+html.pc .set-row input.switch[type=checkbox] { width: 40px; height: 22px; border-radius: 11px; }
+html.pc .set-row input.switch[type=checkbox]::before { width: 16px; height: 16px; }
+html.pc .themes { grid-template-columns: repeat(9, 1fr); max-width: 860px; }
+html.pc .set-x { margin: 0; padding: 4px 0; }
+html.pc .set-x:hover { color: var(--text); }

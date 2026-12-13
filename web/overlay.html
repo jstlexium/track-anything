@@ -88,6 +88,9 @@ async function loop() {
   if (!shown) return;
   let next = 10e3, nodes;
   try {
+    // Compte changé dans la fenêtre principale : la session gardée ici est celle de l'ancien compte.
+    const { active } = await Riot.accounts();
+    if (Riot.s && active && active !== Riot.s.puuid) Riot.s = null;
     const out = await liveContent(await Riot.session());
     next = out.next;
     nodes = out.nodes;

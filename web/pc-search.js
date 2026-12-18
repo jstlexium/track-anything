@@ -25,7 +25,7 @@ if (window.PC) (() => {
     ['Programmes au démarrage', "Activer ou désactiver le lancement à l'ouverture de session", 'Applications', 'apps', 'startup démarrage automatique'],
     ['Optimisation', 'Profils performance et réseau, avec sauvegarde', 'Page', 'optimize', 'optimiser fps latence animations nvidia boost'],
     ['Convertisseur de sensi', 'Convertir ta sensibilité souris d\'un jeu à l\'autre', 'Jeux', 'sens', 'sensibilité sensitivity converter dpi edpi cm/360 valorant cs apex fortnite cod overwatch'],
-    ['Touches et sensi', 'Sauvegarder tes touches et les remettre sur un autre compte', 'Jeux', 'binds', 'keybinds binds raccourcis sauvegarde compte sensibilité valorant fortnite cs2 apex ark kovaak'],
+    ['Touches et sensi', 'Sauvegarder tes touches et les remettre sur n\'importe quel compte', 'Jeux', 'binds', 'keybinds binds raccourcis sauvegarde compte sensibilité valorant fortnite cs2 apex ark kovaak'],
     ['Réglages en jeu', 'Meilleurs graphismes et touches par jeu, en profils', 'Jeux', 'gcfg', 'settings graphismes graphics bloom fps profil compétitif qualité touches keybinds valorant fortnite apex cs2 overwatch ark survival evolved ascended potato ini'],
     ["Paramètres de l'application", 'Comptes connectés, langue et thème', 'Page', 'settings', 'paramètres réglages settings jeux games ajouter discord rich presence overlay raccourci mise à jour alerte notification compte riot epic connexion langue anglais english thème couleur'],
     ['Applications de démarrage de Windows', 'Ouvre les Paramètres Windows', 'Windows', 'ms-settings:startupapps', 'startup démarrage'],

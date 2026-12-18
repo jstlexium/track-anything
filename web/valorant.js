@@ -848,7 +848,9 @@ function careerPeriods(c, mmr, matches) {
   const now = Date.now();
   const played = [...Object.entries(compSeasons(mmr)).map(([k, v]) => (c.season[v.SeasonID || k] || {}).start), ...matches.map((m) => m.start)].filter(Boolean);
   const first = played.length ? Math.min(...played) : now;
-  const past = Object.entries(c.season).filter(([id, s]) => s.type.endsWith('Act') && id !== c.currentAct && s.start <= now && s.end > first)
+  const ranked = new Set(Object.entries(compSeasons(mmr)).filter(([, v]) => v.NumberOfGames > 0).map(([k, v]) => v.SeasonID || k));
+  const hasData = (id, s) => ranked.has(id) || matches.some((m) => m.start >= s.start && m.start < s.end); // actes vides cachés
+  const past = Object.entries(c.season).filter(([id, s]) => s.type.endsWith('Act') && id !== c.currentAct && s.start <= now && s.end > first && hasData(id, s))
     .sort((a, b) => b[1].start - a[1].start).map(([id]) => [id, c.act(id)]);
   return [['all', 'Tous les actes'], ['act', c.currentAct ? `Acte actuel · ${c.act(c.currentAct)}` : 'Acte actuel'], ...past];
 }
@@ -965,7 +967,7 @@ async function careerBody(s, me, force = false) {
       return lim;
     };
 
-    let histTotal = 0, compSeen = 0;
+    let histTotal = 0, compSeen = 0, onRead = null;
     const loadMatches = async (startIndex) => {
       if (startIndex) waited = 0; // « Charger plus » : nouvelle réserve d'attente
       // 404 RESOURCE_NOT_FOUND = aucune partie sur cette plateforme (ex. Console sans partie console) : historique vide.
@@ -974,6 +976,7 @@ async function careerBody(s, me, force = false) {
         .catch((e) => { if (e.status === 404) return { History: [], Total: 0 }; if (e.status === 429) return null; throw e; });
       if (!hist) return true;
       histTotal = (hist.History || []).length ? hist.Total || 0 : 0; // page vide : fin de l'historique
+      saved.total = Math.max(histTotal, saved.total || 0);
       if (!startIndex) compSeen = 0;
       const compStart = compSeen; // index dans competitiveupdates = parties classées des pages précédentes
       compSeen += (hist.History || []).filter((x) => onConsole || x.QueueID === 'competitive').length;
@@ -996,7 +999,11 @@ async function careerBody(s, me, force = false) {
           writeFile(`val-match-${id}.json`, r.text); // détail manche par manche, sans redemander à Riot
           const root = JSON.parse(r.text);
           const m = parseMatch(root, me, c);
-          if (m) known[id] = m;
+          if (m) {
+            known[id] = m;
+            saved.matches = Object.values(known).sort((a, b) => b.start - a.start);
+            if (onRead) onRead(); // première lecture : parties montrées au fur et à mesure
+          }
           const self = (root.players || []).find((p) => p.subject === me);
           if (!(xp && xp.Progress) && self && self.accountLevel > (saved.level || 0)) saved.level = self.accountLevel;
         }
@@ -1020,7 +1027,8 @@ async function careerBody(s, me, force = false) {
       // Jamais vu : affiché dès que le rang est lu, redessiné après les 20 premières parties puis à la fin
       // (tout l'historique peut prendre plus d'une minute quand Riot limite le débit).
       const partial = !saved.mmr;
-      let onRank;
+      let onRank, redraw = 0;
+      if (partial) onRead = () => { if (shown() && !redraw) redraw = setTimeout(() => { redraw = 0; if (careerJobs[file] && shown()) refresh(); }, 1500); };
       const ranked = new Promise((r) => { onRank = r; });
       const done = update(onRank, () => { if (partial && shown()) refresh(); });
       const job = careerJobs[file] = { saved, known, partial, ready: Promise.race([ranked, done]) };
@@ -1028,13 +1036,15 @@ async function careerBody(s, me, force = false) {
       done.catch(async (e) => { if (!partial || !saved.mmr) throw e; await writeJson(file, saved); return true; }) // historique coupé en route : le reste au prochain ↻
         .then((lim) => {
           delete careerJobs[file]; // avant de redessiner
-          careerAt[file] = Date.now();
+          careerAt[file] = lim ? 0 : Date.now(); // Riot limite : relu tout seul dans 1 min si l'onglet est encore affiché
+          if (lim) setTimeout(() => { if (shown() && !careerJobs[file]) refresh(); }, 60e3);
           if (shown()) { careerFresh.set(file, lim); refresh(); }
         })
         .catch(() => { delete careerJobs[file]; });
     }
     if (!saved.mmr) await careerJobs[file].ready;
-    const reading = careerJobs[file] && careerJobs[file].partial ? h('p.small.muted', 'Lecture de l\'historique des parties…') : null;
+    const reading = careerJobs[file] && careerJobs[file].partial
+      ? h('p.small.muted', 'Lecture de l\'historique des parties…', saved.total ? ` ${saved.matches.length} / ${saved.total}` : '') : null;
     const { mmr, mastery } = saved;
     const rank = rankInfo(mmr, c);
     if (me === s.puuid && !onConsole) {
@@ -1131,7 +1141,7 @@ async function careerBody(s, me, force = false) {
           (c.season[a.id] || {}).start ? h('div.k', { style: { fontSize: '10px', opacity: 0.55 } }, String(new Date(c.season[a.id].start).getFullYear())) : null);
       })));
     }
-    if (limited) out.push(h('div.error', 'Riot limite le nombre de demandes : le reste de l\'historique sera lu au prochain ↻.'));
+    if (limited) out.push(h('div.error', 'Riot limite le nombre de demandes : le reste de l\'historique sera lu dans une minute.'));
 
     // Classé (compétition seulement, par défaut) ou Non classé (toutes les autres files : non classé, swiftplay, deathmatch…).
     const list = h('div.list');

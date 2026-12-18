@@ -73,6 +73,8 @@ if (window.PC) (() => {
   async function card(id, name, api, box) {
     let acc = null, error = null, login = false;
     try { acc = await api.account(); } catch (e) { error = errorText(e); login = e.message === api.login; }
+    let cur; // réglages actuels du compte ouvert, pour marquer chaque sauvegarde (undefined = illisibles)
+    if (acc) try { cur = await api.read(); } catch { /* pas de marque */ }
     const mine = saves.filter((s) => s.game === id);
     if (!acc && !error && !mine.length) return box.remove(); // jeu absent de ce PC
     const status = h('p.small', { role: 'status', style: { color: 'var(--accent)', minHeight: '18px' } });
@@ -103,9 +105,9 @@ if (window.PC) (() => {
     const put = async (s) => {
       if (await api.running(id)) throw new Error('Ferme le jeu d\'abord : il réécrit ses réglages en quittant.');
       await check();
+      // Réécrit même si identique : le jeu peut avoir des réglages locaux pas encore envoyés.
       const cur = await api.read();
-      if (same(cur, s.data)) return 'Ce compte a déjà ces touches.';
-      if (cur) await keep(id, acc, cur, true);
+      if (cur && !same(cur, s.data)) await keep(id, acc, cur, true);
       await api.write(s.data, acc);
       return 'C\'est fait : lance le jeu.';
     };
@@ -116,10 +118,13 @@ if (window.PC) (() => {
         api.login ? h('button.btn.ghost.small', { onclick: () => go('settings') }, login ? 'Se connecter' : 'Changer de compte') : null,
         acc ? btn('', 'Sauvegarder', save) : null),
       mine.length ? h('table.gc-table', mine.map((s) => h('tr',
-        h('td', h('b', who(s.account)), s.auto ? h('span.muted', ' · ', 'copie automatique avant remplacement') : null),
-        h('td.muted', fmtDate(s.date)),
+        h('td', h('b', who(s.account)),
+          h('div.small.muted', s.auto ? 'Copie auto avant remplacement' : 'Sauvegarde', ' · ', fmtDate(s.date))),
+        h('td', cur === undefined ? null : same(cur, s.data)
+          ? h('span', { style: { color: 'var(--accent)' } }, '✓ ', 'En place')
+          : h('span.muted', 'Différent des réglages actuels')),
         h('td', h('div.row', { style: { justifyContent: 'flex-end' } },
-          acc ? btn('', `${tr('Remettre sur')} ${who(acc.name)}`, () => put(s)) : null,
+          acc ? btn(same(cur, s.data) ? '.ghost' : '', 'Appliquer', () => put(s)) : null,
           btn('.ghost', 'Supprimer', async () => {
             if (!confirm(tr('Supprimer cette sauvegarde ?'))) return null;
             saves = saves.filter((x) => x !== s);
@@ -132,7 +137,7 @@ if (window.PC) (() => {
   async function render() {
     await load();
     return [
-      h('p.muted', 'Sauvegarde tes touches et ta sensi, change de compte, puis clique sur « Remettre ». Jeu fermé. Les réglages remplacés sont gardés dans la liste.'),
+      h('p.muted', '« Sauvegarder » garde les réglages du compte ouvert. « Appliquer » met une sauvegarde sur le compte ouvert, quel qu\'il soit. Ferme le jeu avant. Les réglages remplacés sont gardés dans la liste.'),
       h('div.gc', LIST.map(([id, name, api]) => {
         const box = h('div.pc-card', h('div.cap', name), spinner());
         card(id, name, api, box);

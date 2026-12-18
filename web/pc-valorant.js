@@ -211,7 +211,7 @@ async function pcCareer({ s, me, c, saved, mmr, rank, mastery, limited, loadMatc
     select([['ranked', 'Classé'], ['unrated', 'Non classé (tous les autres modes)'], ...queues.map((x) => [x, c.queueName(x)]), ['all', 'Tous les modes']],
       queueOf(), (v) => { localStorage.setItem('val-career-queue', v); draw(); }),
     loading, avgText), tiles, split);
-  if (limited) out.push(h('div.error', 'Riot limite le nombre de demandes : le reste de l\'historique sera lu au prochain ↻.'));
+  if (limited) out.push(h('div.error', 'Riot limite le nombre de demandes : le reste de l\'historique sera lu dans une minute.'));
   out.push(h('div.vsec', 'HISTORIQUE DES PARTIES'), days);
   if ((saved.total || 0) > saved.matches.length && saved.matches.length < 100) {
     const more = h('button.btn.ghost.vmore', {

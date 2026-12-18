@@ -11,7 +11,7 @@ if (window.PC) (() => {
     valorant: 'Boutiques et infos du jour de tes jeux, mises à jour toutes seules',
     fortnite: 'Boutiques et infos du jour de tes jeux, mises à jour toutes seules',
     sens: 'Convertis ta sensi d\'un jeu à l\'autre, au cm/360 près',
-    binds: 'Garde tes touches et ta sensi, et remets-les sur un autre compte',
+    binds: 'Garde tes touches et ta sensi, et remets-les sur n\'importe quel compte',
     gcfg: 'Les meilleurs réglages de chaque jeu, appliqués en un clic',
     settings: "Tes jeux, tes comptes, les alertes Discord et l'apparence",
   };

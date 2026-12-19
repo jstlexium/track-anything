@@ -503,9 +503,14 @@ async function start() {
   try { saved = JSON.parse(localStorage.getItem('nav')) || []; } catch { /* rien */ }
   go(saved[0], saved[1]);
   if (!NATIVE) xmasOffer(); // app : après les nouveautés / la mise à jour (settings.js)
-  // Android : ouvert par un appui sur le widget → Carrière ou Boutique (au lancement et au retour au premier plan).
-  if (window.android) {
-    const fromWidget = () => call('launchTab').then((t) => { if (t) go(...t.split('/')); }).catch(() => { /* ancienne app */ });
+  // Ouvert par un appui sur le widget (Android : intent ; iPhone : lien trackanything://) → Carrière, Boutique,
+  // ou Réglages › Widget iPhone pour un widget pas encore relié. Au lancement et au retour au premier plan.
+  if (window.android || IOS_APP) {
+    const fromWidget = () => call('launchTab').then((t) => {
+      if (!t) return;
+      go(...t.split('/'));
+      if (t === 'settings/widget') setTimeout(() => { const s = $('widget-ios'); if (s) { s.scrollIntoView({ block: 'center' }); s.classList.add('flash'); } }, 600);
+    }).catch(() => { /* ancienne app */ });
     fromWidget();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) fromWidget(); });
   }

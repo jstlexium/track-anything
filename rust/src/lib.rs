@@ -310,6 +310,9 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || pc(&app, &m)).await.map_err(|e| e.to_string())?
         }
+        // iPhone : onglet demandé par le lien du widget (voir run), donné une seule fois.
+        #[cfg(target_os = "ios")]
+        "launchTab" => Ok(WIDGET_TAB.lock().map(|mut t| t.take()).unwrap_or_default().map_or(Value::Null, Value::from)),
         // Téléphone : ce qui touche le système (connexion, cookies, secrets, APK, vidéo, alertes) passe par le plugin Kotlin / Swift.
         #[cfg(mobile)]
         a @ ("secretGet" | "secretSet" | "open" | "installedGames" | "video" | "watchShop" | "riotAuth" | "epicLogin" | "logout" | "riotCookies" | "installApk" | "legacyStorage" | "widget" | "widgetPin" | "launchTab") => mobile::call(&app, a, &m).await,
@@ -489,6 +492,10 @@ fn page_zoom(w: f64, h: f64) -> f64 {
     ((w / 1600.0).min(h / 900.0) * 20.0).floor().clamp(20.0, 28.0) / 20.0
 }
 
+/// iPhone : onglet ouvert par un appui sur le widget (lien trackanything://valorant/store), lu par l'action launchTab.
+#[cfg(target_os = "ios")]
+static WIDGET_TAB: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let b = tauri::Builder::default();
@@ -530,8 +537,21 @@ pub fn run() {
     let b = b.plugin(mobile::init());
     b.plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![native])
-        .run(tauri::generate_context!())
-        .expect("démarrage impossible");
+        .build(tauri::generate_context!())
+        .expect("démarrage impossible")
+        .run(|_app, _e| {
+            // Lien du widget iPhone : app fermée, la page le demande au démarrage (launchTab) ; app ouverte, elle y va tout de suite.
+            #[cfg(target_os = "ios")]
+            if let tauri::RunEvent::Opened { urls } = _e {
+                let Some(u) = urls.iter().find(|u| u.scheme() == "trackanything") else { return };
+                let tab = format!("{}{}", u.host_str().unwrap_or(""), u.path());
+                if !tab.chars().all(|c| c.is_ascii_lowercase() || c == '/') { return } // injecté dans le JS ci-dessous
+                if let Ok(mut t) = WIDGET_TAB.lock() { *t = Some(tab) }
+                if let Some(w) = _app.get_webview_window("main") {
+                    _ = w.eval("document.dispatchEvent(new Event('visibilitychange'))");
+                }
+            }
+        });
 }
 
 #[cfg(desktop)]

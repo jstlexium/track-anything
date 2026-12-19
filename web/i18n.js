@@ -10,9 +10,11 @@ const EN = {
   'Joueurs de ta région seulement. Le casier d\'un autre joueur n\'est pas lisible : Riot le refuse (ses skins équipés se voient dans Tracker Live, en partie avec lui).':
     'Players from your region only. Another player\'s collection can\'t be read: Riot refuses it (their equipped skins show in Tracker Live, in a match with them).',
   'Bannières': 'Banners', 'Réglages': 'Settings', 'Compte': 'Account', 'Rétrécir': 'Smaller', 'Agrandir': 'Larger',
-  'Widget iPhone': 'iPhone widget', 'Code du widget': 'Widget code',
-  'Appui long sur l\'écran d\'accueil → ＋ → Track Anything. Puis appui long sur le widget → Modifier le widget → colle ce code. iOS 17 ou plus.':
-    'Long-press the Home Screen → ＋ → Track Anything. Then long-press the widget → Edit Widget → paste this code. iOS 17 or later.',
+  'Widget iPhone': 'iPhone widget', 'Relier le widget à ton compte': 'Link the widget to your account',
+  '1. Copie ton code avec le bouton.': '1. Copy your code with the button.', 'Copié ✓': 'Copied ✓',
+  'Sur l\'écran d\'accueil, appui long sur le widget Track Anything, puis « Modifier le widget ».': 'On the Home Screen, long-press the Track Anything widget, then “Edit Widget”.',
+  'Colle le code dans « Code », puis touche à côté : ton rang s\'affiche.': 'Paste the code into “Code”, then tap outside: your rank shows up.',
+  'Pas encore de widget ? Appui long sur l\'écran d\'accueil → ＋ → Track Anything. iOS 17 ou plus.': 'No widget yet? Long-press the Home Screen → ＋ → Track Anything. iOS 17 or later.',
   'Noël': 'Christmas', 'Édition limitée': 'Limited edition', 'Saison': 'Seasonal', 'Joyeux Noël !': 'Merry Christmas!', '🎁 Garder le thème Noël': '🎁 Keep the Christmas theme', 'Non merci': 'No thanks',
   'Track Anything se met aux couleurs de Noël : neige, guirlande lumineuse, vert sapin et rouge. Tu le gardes ?':
     'Track Anything dresses up for Christmas: snow, fairy lights, pine green and red. Keep it?',

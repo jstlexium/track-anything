@@ -49,6 +49,9 @@ jobs:
           # 1re liste « dependencies » = celle de la cible de l'app (seule cible du modèle Tauri).
           assert '\n    dependencies:\n' in s
           s = s.replace('\n    dependencies:\n', '\n    dependencies:\n      - target: TrackAnythingWidget\n', 1)
+          # Lien trackanything:// : un appui sur le widget ouvre l'app sur la bonne page (lib.rs, RunEvent::Opened).
+          assert '\n      properties:\n' in s
+          s = s.replace('\n      properties:\n', '\n      properties:\n        CFBundleURLTypes:\n          - CFBundleURLSchemes: [trackanything]\n', 1)
           s = s.rstrip('\n') + f'''
             TrackAnythingWidget:
               type: app-extension
@@ -98,7 +101,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         # Notes = message du commit, sans Co-Authored-By (comme l'APK). Rebuild sans nouvelle version : release remplacée.
         run: |
-          git log -1 --pretty=%B | grep -ivE '^(co-authored-by|skip-checks|android-only|no-announce):' > notes.md
+          git log -1 --pretty=%B | grep -ivE '^(co-authored-by|skip-checks|android-only|ios-only|no-announce):' > notes.md
           gh release delete "ios-v$APP_VERSION" --yes --cleanup-tag 2>/dev/null || true
           gh release create "ios-v$APP_VERSION" TrackAnything.ipa --latest=false --target "$GITHUB_SHA" \
             --title "Track Anything iPhone $APP_VERSION" --notes-file notes.md
@@ -106,7 +109,8 @@ jobs:
             | xargs -r -n1 gh release delete --yes --cleanup-tag
       # Annonce dans le salon Changelog du Discord (ping « Notif iOS »), même format que l'APK. Sans DISCORD_TOKEN : rien.
       - name: Annonce Discord
-        if: github.ref == 'refs/heads/main'
+        # « no-announce: true » : l'annonce déjà postée est modifiée à la main, sans nouveau ping.
+        if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, 'no-announce')
         continue-on-error: true
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
@@ -114,7 +118,7 @@ jobs:
           [ -n "$DISCORD_TOKEN" ] || exit 0
           ROLE=1579950867069665402
           shopt -s nullglob  # pas de capture : liste vide
-          LOG=$(git log -1 --pretty=%B | grep -ivE '^(co-authored-by|skip-checks|android-only|no-announce):' | sed '/^[[:space:]]*$/d' | awk '
+          LOG=$(git log -1 --pretty=%B | grep -ivE '^(co-authored-by|skip-checks|android-only|ios-only|no-announce):' | sed '/^[[:space:]]*$/d' | awk '
             NR == 1 { printf "**%s**", $0; next }
             { sub(/^[[:space:]]*[-*][[:space:]]*/, ""); pin = sub(/^📌[[:space:]]*/, "")
               i = index($0, " : "); if (i) $0 = "**" substr($0, 1, i - 1) "** : " substr($0, i + 3)

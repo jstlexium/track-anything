@@ -72,14 +72,19 @@ async function renderSettings() {
           setPref('presence', on);
           call('presence.on', { on }).catch((e) => alert(errorText(e)));
         })) : null) : null,
-    IOS_APP ? setGroup('Widget iPhone', setRow(null, 'Code du widget',
-      'Appui long sur l\'écran d\'accueil → ＋ → Track Anything. Puis appui long sur le widget → Modifier le widget → colle ce code. iOS 17 ou plus.',
-      h('button.btn.small.ghost', {
+    // iPhone : le widget relit tes données avec ce code (rust/ios-widget) ; un appui sur un widget pas relié ouvre ici.
+    IOS_APP ? Object.assign(setGroup('Widget iPhone',
+      setRow(null, 'Relier le widget à ton compte', '1. Copie ton code avec le bouton.', h('button.btn.small', {
         onclick: async (e) => {
           const ok = await navigator.clipboard.writeText(widgetCode()).then(() => true, () => false);
-          e.currentTarget.textContent = ok ? tr('Copié') : widgetCode();
+          e.currentTarget.textContent = ok ? tr('Copié ✓') : widgetCode();
         },
-      }, widgetCode().replace(/(.{5})/, '$1-')))) : null,
+      }, tr('Copier') + ' ' + widgetCode().replace(/(.{5})/, '$1-'))),
+      h('ol.widget-steps',
+        h('li', 'Sur l\'écran d\'accueil, appui long sur le widget Track Anything, puis « Modifier le widget ».'),
+        h('li', 'Colle le code dans « Code », puis touche à côté : ton rang s\'affiche.')),
+      h('p.small.muted.widget-steps', 'Pas encore de widget ? Appui long sur l\'écran d\'accueil → ＋ → Track Anything. iOS 17 ou plus.')),
+    { id: 'widget-ios' }) : null,
     setGroup('Apparence',
       // Thèmes d'une saison (Noël…) en premier, à part : « Édition limitée », puis les thèmes de toujours.
       ...[[true, 'Édition limitée'], [false, 'Thème']].map(([limited, title]) => h('div.set-row.col' + (limited ? '.limited' : ''),

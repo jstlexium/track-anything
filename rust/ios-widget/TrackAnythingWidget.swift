@@ -151,7 +151,9 @@ struct WidgetView: View {
 
     var body: some View {
         let p = entry.data ?? Payload()
+        // Appui : widget pas relié → Réglages › Widget iPhone de l'app ; sinon Carrière (offres : Boutique, voir cell).
         content(p).containerBackground(for: .widget) { background(p) }
+            .widgetURL(URL(string: entry.data == nil ? "trackanything://settings/widget" : "trackanything://valorant/career"))
     }
 
     @ViewBuilder private func content(_ p: Payload) -> some View {
@@ -184,7 +186,9 @@ struct WidgetView: View {
                     Text("Ouvre la Boutique dans l'app pour voir tes offres du jour").font(.caption2).foregroundColor(p.dim)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    HStack(spacing: 5) { ForEach(Array(p.offers.enumerated()), id: \.offset) { cell($0.element, p) } }
+                    Link(destination: URL(string: "trackanything://valorant/store")!) {
+                        HStack(spacing: 5) { ForEach(Array(p.offers.enumerated()), id: \.offset) { cell($0.element, p) } }
+                    }
                 }
             }
         }
@@ -192,8 +196,8 @@ struct WidgetView: View {
 
     private var message: String {
         switch entry.state {
-        case .noCode: return "Appui long → Modifier le widget, puis colle le code de Réglages › Widget iPhone"
-        case .unknown: return "Code inconnu : ouvre l'app une fois, puis vérifie le code"
+        case .noCode: return "Touche ici pour relier ton widget à ton compte"
+        case .unknown: return "Code pas reconnu : touche ici pour le vérifier"
         default: return "Hors ligne : réessai dans 30 min"
         }
     }

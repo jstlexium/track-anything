@@ -529,3 +529,10 @@ html[data-xmas] #tabs button.on .ic { outline-color: var(--gold); }
   radial-gradient(circle at 45% 80%, #fff 0 1px, transparent 1.6px), linear-gradient(160deg, #123326, var(--b) 60%); }
 /* Listes déroulantes : le select a un fond transparent, Chromium ouvrait alors la liste en blanc avec le texte clair du thème. */
 select option, select optgroup { background-color: var(--bg); color: var(--text); }
+/* Réglages › Widget iPhone : étapes 2 et 3 (la 1re est la ligne du bouton), surlignée quand on arrive du widget. */
+ol.widget-steps { margin: 0; padding: 2px 16px 10px 34px; font-size: 13px; color: var(--dim); counter-reset: s 1; }
+ol.widget-steps li { margin: 4px 0; list-style: none; counter-increment: s; }
+ol.widget-steps li::before { content: counter(s) ". "; }
+p.widget-steps { margin: 0; padding: 0 16px 12px; }
+#widget-ios.flash { animation: widget-flash 1.6s ease-out 2; }
+@keyframes widget-flash { 30% { box-shadow: 0 0 0 3px var(--accent); } }

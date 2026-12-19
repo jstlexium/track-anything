@@ -540,7 +540,7 @@ function xmasOffer() {
     h('p.muted', 'Track Anything se met aux couleurs de Noël : neige, guirlande lumineuse, vert sapin et rouge. Tu le gardes ?'),
     h('button.btn', { onclick: () => { kept = true; setPref('theme', 'noel'); closeSheet(); } }, '🎁 Garder le thème Noël'),
     h('button.btn.ghost', { onclick: closeSheet }, 'Non merci'),
-    h('p.small.muted', 'Tu peux le changer quand tu veux dans Réglages › Thème.')));
+    h('p.small.muted', 'Tu le retrouves à tout moment avec les thèmes, dans Édition limitée.')));
   // Fiche fermée sans garder le thème (bouton, ✕ ou clic à côté) : thème d'avant remis.
   const watch = new MutationObserver(() => {
     if (!sheet.hidden) return;

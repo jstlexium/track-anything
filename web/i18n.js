@@ -16,7 +16,7 @@ const EN = {
   'Noël': 'Christmas', 'Édition limitée': 'Limited edition', 'Saison': 'Seasonal', 'Joyeux Noël !': 'Merry Christmas!', '🎁 Garder le thème Noël': '🎁 Keep the Christmas theme', 'Non merci': 'No thanks',
   'Track Anything se met aux couleurs de Noël : neige, guirlande lumineuse, vert sapin et rouge. Tu le gardes ?':
     'Track Anything dresses up for Christmas: snow, fairy lights, pine green and red. Keep it?',
-  'Tu peux le changer quand tu veux dans Réglages › Thème.': 'You can change it anytime in Settings › Theme.',
+  'Tu le retrouves à tout moment avec les thèmes, dans Édition limitée.': 'Find it anytime with the themes, under Limited edition.',
   'Réessayer': 'Retry', 'Actualiser': 'Refresh', 'Chargement…': 'Loading…', 'Charger plus': 'Load more',
   'Se déconnecter': 'Sign out', 'Recherche…': 'Searching…', 'Aucune vidéo trouvée': 'No video found',
   'YouTube injoignable': 'YouTube unreachable', '▶ Présentation YouTube': '▶ YouTube showcase',

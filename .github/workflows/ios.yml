@@ -36,7 +36,7 @@ jobs:
         working-directory: rust
         run: |
           npm install && npm run tauri -- ios init --ci
-          npm run tauri -- icon icons/icon-mobile.png
+          npm run tauri -- icon icons/icon-ios.png  # logo agrandi : sur icon-mobile.png il ne prenait que la moitié de l icône
       # Widget iPhone (rust/ios-widget, iOS 17+) : extension WidgetKit ajoutée au projet généré par Tauri, embarquée dans l'app.
       - name: Widget iPhone (extension WidgetKit)
         working-directory: rust/gen/apple

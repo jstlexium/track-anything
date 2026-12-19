@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- updatePeriodMillis : cache la boutique une fois tournée, même app fermée (pas de réseau dans le widget). -->
+<!-- Posé en 4 × 2 (rang + boutique), réductible jusqu'au rang seul (RankWidget choisit la mise en page selon la taille).
+     updatePeriodMillis : cache la boutique une fois tournée, même app fermée (pas de réseau dans le widget). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/widget_rank"
-    android:minWidth="180dp"
+    android:previewLayout="@layout/widget_rank"
+    android:description="@string/widget_description"
+    android:minWidth="250dp"
     android:minHeight="110dp"
-    android:targetCellWidth="3"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"

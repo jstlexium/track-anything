@@ -381,8 +381,14 @@ async function renderStore(ctx) {
     const panel = store.SkinsPanelLayout || {};
     const daily = (panel.SingleItemStoreOffers || []).map((o) => [offerItem(o), cost(o.Cost)]);
     if (!daily.length) for (const id of panel.SingleItemOffers || []) daily.push([id, 0]);
-    widgetSet({ shop: daily.map(([id]) => (cat.level[(id || '').toLowerCase()] || {}).name).filter(Boolean),
-      shopEnd: now + (panel.SingleItemOffersRemainingDurationInSeconds || 0) * 1000 });
+    widgetSet({
+      shop: daily.map(([id, price]) => {
+        const sk = cat.level[(id || '').toLowerCase()];
+        return sk && { name: sk.name, price, image: (sk.levels[0] && sk.levels[0].displayIcon) || sk.image || '', color: tierOf(cat, sk).color || '' };
+      }).filter(Boolean),
+      shopEnd: now + (panel.SingleItemOffersRemainingDurationInSeconds || 0) * 1000,
+      vp: currencyIcon(V.vp) || '',
+    });
     // Favori du casier en vente dans les offres du jour : gros encart en tête (marché nocturne exclu : surprise au retournement).
     const wish = wishlist();
     const favs = daily.map(([id, price]) => [cat.level[(id || '').toLowerCase()], price]).filter(([sk]) => sk && wish.has(sk.id));
@@ -395,7 +401,8 @@ async function renderStore(ctx) {
       },
     }, `★ Tracker un skin (${wish.size})`),
     // Android, Discord pas lié : raccourci vers Réglages › Alertes Discord.
-    window.android && !discordLink().token ? h('button.btn.ghost.small', { onclick: () => go('settings') }, 'Être prévenu sur Discord') : null));
+    window.android && !discordLink().token ? h('button.btn.ghost.small', { onclick: () => go('settings') }, 'Être prévenu sur Discord') : null,
+    window.android ? widgetButton() : null));
     if (favs.length) {
       out.push(h('div.favshop', h('div.small', 'Un de tes favoris est en boutique'),
         h('div.name', favs.map(([sk, price]) => `${sk.name} · ${fmt(price)} VP`).join(', '))));
@@ -1085,7 +1092,7 @@ async function careerBody(s, me, force = false) {
     if (me === s.puuid && !onConsole) {
       const t = c.tier(c.currentAct, rank.tier);
       presenceRank('valorant', t.name + (rank.tier ? ` · ${rank.rr} RR` : ''), t.icon || '');
-      widgetSet({ player: s.player, rank: t.name, rr: rank.tier ? rank.rr : null, color: t.color || null });
+      widgetSet({ player: s.player, rank: t.name, rr: rank.tier ? rank.rr : null, color: t.color || null, rankIcon: t.icon || '' });
     }
     if (window.PC) return [reading, await pcCareer({ s, me, c, saved, mmr, rank, mastery, limited, loadMatches, onConsole })];
 
@@ -1097,6 +1104,7 @@ async function careerBody(s, me, force = false) {
     const out = [
       reading,
       h('div.seg', { style: { marginBottom: '10px' } }, platform('pc', 'PC'), platform('console', 'Console')),
+      window.android ? widgetButton({ marginBottom: '10px' }) : null,
       h('div.card.pad',
         h('div.rank', img(cur.icon),
           h('div.grow',

@@ -306,7 +306,7 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
         }
         // Téléphone : ce qui touche le système (connexion, cookies, secrets, APK, vidéo, alertes) passe par le plugin Kotlin / Swift.
         #[cfg(mobile)]
-        a @ ("secretGet" | "secretSet" | "open" | "installedGames" | "video" | "watchShop" | "riotAuth" | "epicLogin" | "logout" | "riotCookies" | "installApk" | "legacyStorage" | "widget") => mobile::call(&app, a, &m).await,
+        a @ ("secretGet" | "secretSet" | "open" | "installedGames" | "video" | "watchShop" | "riotAuth" | "epicLogin" | "logout" | "riotCookies" | "installApk" | "legacyStorage" | "widget" | "widgetPin") => mobile::call(&app, a, &m).await,
         _ => Err(format!("action inconnue : {action}")),
     }
 }

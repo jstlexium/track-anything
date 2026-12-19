@@ -102,11 +102,18 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
         reply(invoke, true, null)
     }
 
-    // Widget de l'écran d'accueil : dernier rang / boutique lus par le JS, redessiné tout de suite.
+    // Widget de l'écran d'accueil : dernier rang / boutique lus par le JS (images téléchargées ici), redessiné tout de suite.
     @Command fun widget(invoke: Invoke) = bg(invoke) {
-        RankWidget.file(activity).writeText(args(invoke).optString("data"))
-        RankWidget.refresh(activity)
+        RankWidget.store(activity, args(invoke).optString("data"))
         reply(invoke, true, null)
+    }
+
+    // « Ajouter le widget » : le lanceur le pose sur l'écran d'accueil (Android 8+). check = seulement savoir si c'est possible.
+    @Command fun widgetPin(invoke: Invoke) {
+        val m = activity.getSystemService(android.appwidget.AppWidgetManager::class.java)
+        val ok = Build.VERSION.SDK_INT >= 26 && m.isRequestPinAppWidgetSupported
+        if (ok && !args(invoke).optBoolean("check")) m.requestPinAppWidget(android.content.ComponentName(activity, RankWidget::class.java), null, null)
+        reply(invoke, ok, null)
     }
 
     @Command fun riotAuth(invoke: Invoke) {

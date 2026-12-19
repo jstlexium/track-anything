@@ -480,6 +480,12 @@ function widgetSet(part) {
   localStorage.setItem('widget', JSON.stringify(w));
   call('widget', { data: JSON.stringify(w) }).catch(() => { /* ancienne app */ });
 }
+/** Bouton « Ajouter le widget » (Android 8+) : caché tant que le lanceur n'a pas dit qu'il sait le poser. */
+function widgetButton(style = {}) {
+  const b = h('button.btn.ghost.small', { style: { ...style, display: 'none' }, onclick: () => call('widgetPin').catch(() => {}) }, '＋ Ajouter le widget');
+  if (window.android) call('widgetPin', { check: true }).then((ok) => { if (ok) b.style.display = ''; }).catch(() => { /* ancienne app */ });
+  return b;
+}
 
 /** Statistiques anonymes : identifiant tiré au hasard (jamais lié au PC ni aux comptes) + version + plateforme,
  *  toutes les 10 min, au relais (discord-relay/worker.js, /ping). Coupé dans Réglages → PREFS.stats. */

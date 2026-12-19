@@ -381,6 +381,8 @@ async function renderStore(ctx) {
     const panel = store.SkinsPanelLayout || {};
     const daily = (panel.SingleItemStoreOffers || []).map((o) => [offerItem(o), cost(o.Cost)]);
     if (!daily.length) for (const id of panel.SingleItemOffers || []) daily.push([id, 0]);
+    widgetSet({ shop: daily.map(([id]) => (cat.level[(id || '').toLowerCase()] || {}).name).filter(Boolean),
+      shopEnd: now + (panel.SingleItemOffersRemainingDurationInSeconds || 0) * 1000 });
     // Favori du casier en vente dans les offres du jour : gros encart en tête (marché nocturne exclu : surprise au retournement).
     const wish = wishlist();
     const favs = daily.map(([id, price]) => [cat.level[(id || '').toLowerCase()], price]).filter(([sk]) => sk && wish.has(sk.id));
@@ -843,6 +845,39 @@ function careerAct(c) {
 }
 const inCareerAct = (c, id, m) => !id || (c.season[id] && m.start >= c.season[id].start && m.start < c.season[id].end);
 
+/** Bilan du jour + courbe du RR gagné sur l'acte en cours (parties classées lues par l'app, ±RR connu). */
+function careerTrend(c, matches, head = (t) => h('h2', t)) {
+  const comp = matches.filter((m) => /competitive/.test(m.queue) && m.rr != null).sort((a, b) => a.start - b.start);
+  const today = new Date().setHours(0, 0, 0, 0);
+  const day = comp.filter((m) => m.start >= today);
+  const act = comp.filter((m) => inCareerAct(c, c.currentAct, m)).slice(-50);
+  const signed = (n) => (n > 0 ? '+' : '') + n;
+  const out = [];
+  if (day.length) {
+    const rr = day.reduce((t, m) => t + m.rr, 0), k = day.reduce((t, m) => t + m.kills, 0), d = day.reduce((t, m) => t + m.deaths, 0);
+    const stat = (key, v, color) => h('div.stat', h('div.k', key), h('div.v', { style: color ? { color } : null }, v));
+    out.push(head('Aujourd\'hui'), h('div.grid',
+      stat('RR', signed(rr) + ' RR', rr > 0 ? '#3ecf8e' : rr < 0 ? '#ff5c6c' : null),
+      stat('V / D', `${day.filter((m) => m.result > 0).length} / ${day.filter((m) => m.result < 0).length}`),
+      stat('Parties', day.length),
+      stat('K/D', (k / Math.max(1, d)).toFixed(2))));
+  }
+  if (act.length >= 2) {
+    let sum = 0;
+    const pts = [0, ...act.map((m) => (sum += m.rr))];
+    const min = Math.min(...pts), max = Math.max(...pts), W = 600, H = 120, span = max - min || 1;
+    const xy = pts.map((v, i) => `${(i * W / (pts.length - 1)).toFixed(1)},${(H - 6 - (v - min) * (H - 12) / span).toFixed(1)}`).join(' ');
+    const zero = (H - 6 - (0 - min) * (H - 12) / span).toFixed(1);
+    const box = h('div.card.pad');
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:120px;display:block">`
+      + `<line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="currentColor" stroke-opacity=".2" stroke-dasharray="4 4"/>`
+      + `<polyline points="${xy}" fill="none" stroke="var(--accent, #8b7cf6)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+    box.append(h('div.small.muted', `${signed(sum)} RR ${tr('sur')} ${act.length} ${tr('parties classées de l\'acte')}`));
+    out.push(head('Évolution du RR'), box);
+  }
+  return out;
+}
+
 /** Choix de période : tous les actes, acte actuel, puis chaque acte passé du plus récent au premier joué par le compte. */
 function careerPeriods(c, mmr, matches) {
   const now = Date.now();
@@ -1050,6 +1085,7 @@ async function careerBody(s, me, force = false) {
     if (me === s.puuid && !onConsole) {
       const t = c.tier(c.currentAct, rank.tier);
       presenceRank('valorant', t.name + (rank.tier ? ` · ${rank.rr} RR` : ''), t.icon || '');
+      widgetSet({ player: s.player, rank: t.name, rr: rank.tier ? rank.rr : null, color: t.color || null });
     }
     if (window.PC) return [reading, await pcCareer({ s, me, c, saved, mmr, rank, mastery, limited, loadMatches, onConsole })];
 
@@ -1105,7 +1141,7 @@ async function careerBody(s, me, force = false) {
     const period = h('select', { style: { marginBottom: '10px' }, onchange: () => { localStorage.setItem('val-career-period', period.value); drawStats(); fill(); } },
       careerPeriods(c, mmr, saved.matches).map(([v, l]) => h('option', { value: v }, l)));
     period.value = localStorage.getItem('val-career-period') || 'act';
-    out.push(h('h2', 'Statistiques (classé)'), period, statsBox);
+    out.push(...careerTrend(c, saved.matches), h('h2', 'Statistiques (classé)'), period, statsBox);
     // Rang de chaque acte joué, du plus récent au plus ancien.
     // Maîtrise des agents, façon écran Riot : grande carte pour le 1er, lignes pour les suivants
     // (bloomline : BonsaiID = id de l'agent, Flourish.LongLevel = niveau, Flourish.Points = MP).

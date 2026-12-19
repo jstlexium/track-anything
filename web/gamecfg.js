@@ -418,6 +418,12 @@ async function renderGameCfg(id) {
         }) }, '↺ Remettre mes réglages d\'origine')) - 1]) : null,
       status));
   }
+  if (window.PC && id === 'rl') { // rang lu dans le log du jeu à la dernière recherche classée
+    const r = await call('gc.rlRank').catch(() => null);
+    out.unshift(h('div.pc-card', h('div.cap', 'Ton rang'), r
+      ? h('div.row', h('img', { src: r.icon, width: 56, height: 56, alt: '' }), h('div.grow', h('b', r.name), h('div.small.muted', `${r.mode} · ${tr('dernière recherche classée')}`)))
+      : h('p.small.muted', 'Lance une partie classée dans Rocket League, puis reviens ici.')));
+  }
 
   if (g.rows) {
     out.push(h('div.gc-profiles', profiles.map(([pid, name, desc], i) => {

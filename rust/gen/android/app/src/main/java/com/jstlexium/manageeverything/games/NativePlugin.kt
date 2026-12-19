@@ -102,6 +102,13 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
         reply(invoke, true, null)
     }
 
+    // Widget de l'écran d'accueil : dernier rang / boutique lus par le JS, redessiné tout de suite.
+    @Command fun widget(invoke: Invoke) = bg(invoke) {
+        RankWidget.file(activity).writeText(args(invoke).optString("data"))
+        RankWidget.refresh(activity)
+        reply(invoke, true, null)
+    }
+
     @Command fun riotAuth(invoke: Invoke) {
         val silent = !args(invoke).optBoolean("interactive")
         main.post { Auth(riot = true, silent = silent, invoke).start() }

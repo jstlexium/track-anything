@@ -471,6 +471,16 @@ function presenceRank(game, text, icon) {
   call('presence', { game, text, icon }).catch(() => { /* ancienne app */ });
 }
 
+/** Android : widget de l'écran d'accueil (RankWidget.kt), rang et/ou boutique du jour fusionnés dans le dernier état. */
+function widgetSet(part) {
+  if (!window.android) return;
+  let w = {};
+  try { w = JSON.parse(localStorage.getItem('widget')) || {}; } catch { /* rien */ }
+  Object.assign(w, part);
+  localStorage.setItem('widget', JSON.stringify(w));
+  call('widget', { data: JSON.stringify(w) }).catch(() => { /* ancienne app */ });
+}
+
 /** Statistiques anonymes : identifiant tiré au hasard (jamais lié au PC ni aux comptes) + version + plateforme,
  *  toutes les 10 min, au relais (discord-relay/worker.js, /ping). Coupé dans Réglages → PREFS.stats. */
 async function ping() {

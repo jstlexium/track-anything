@@ -106,8 +106,6 @@ if (window.PC) (() => {
       if (await api.running(id)) throw new Error('Ferme le jeu d\'abord : il réécrit ses réglages en quittant.');
       await check();
       // Réécrit même si identique : le jeu peut avoir des réglages locaux pas encore envoyés.
-      const cur = await api.read();
-      if (cur && !same(cur, s.data)) await keep(id, acc, cur, true);
       await api.write(s.data, acc);
       return 'C\'est fait : lance le jeu.';
     };
@@ -137,7 +135,7 @@ if (window.PC) (() => {
   async function render() {
     await load();
     return [
-      h('p.muted', '« Sauvegarder » garde les réglages du compte ouvert. « Appliquer » met une sauvegarde sur le compte ouvert, quel qu\'il soit. Ferme le jeu avant. Les réglages remplacés sont gardés dans la liste.'),
+      h('p.muted', '« Sauvegarder » garde les réglages du compte ouvert. « Appliquer » met une sauvegarde sur le compte ouvert, quel qu\'il soit. Ferme le jeu avant.'),
       h('div.gc', LIST.map(([id, name, api]) => {
         const box = h('div.pc-card', h('div.cap', name), spinner());
         card(id, name, api, box);

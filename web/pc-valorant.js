@@ -73,6 +73,8 @@ async function pcCareer({ s, me, c, saved, mmr, rank, mastery, limited, loadMatc
     rank.peak.tier ? h('div.pk', h('div.cap', 'PIC'), img(peak.icon), h('div.tn', { style: { color: peak.color || '#8b7cf6' } }, peak.name),
       h('div.act', c.act(rank.peak.season))) : null));
 
+  out.push(...careerTrend(c, saved.matches, (t) => h('div.vsec', t.toUpperCase())));
+
   // ---- Rang par acte ----
   const acts = Object.entries(compSeasons(mmr)).map(([k, v]) => ({ id: v.SeasonID || k, ...v }))
     .filter((a) => a.NumberOfGames > 0 || a.CompetitiveTier > 0)

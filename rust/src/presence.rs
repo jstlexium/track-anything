@@ -16,6 +16,7 @@ const GAMES: &[(&str, &str, &[&str], &str)] = &[
     ("valorant", "Valorant", &["VALORANT-Win64-Shipping.exe"], "valorant.png"),
     ("fortnite", "Fortnite", &["FortniteClient-Win64-Shipping.exe"], "fortnite.png"),
     ("apex", "Apex Legends", &["r5apex.exe", "r5apex_dx12.exe"], ""),
+    ("rl", "Rocket League", &["RocketLeague.exe"], ""),
 ];
 
 /// Réglage « Rich Presence » (Paramètres, gardé par le JS) : coupé tant que le JS ne l'a pas envoyé au lancement.
@@ -52,7 +53,7 @@ fn activity(start: u64, since: &mut (String, u64)) -> Value {
     if !g.3.is_empty() {
         a["assets"] = json!({"large_image": format!("{ICONS}{}", g.3), "large_text": g.1, "small_image": ICON, "small_text": "Track Anything"});
     }
-    let r = rank(g.0);
+    let r = rank(g.0).or_else(|| if g.0 == "rl" { rl_rank().map(|v| rl_text(&v)) } else { None });
     if let Some((text, icon)) = &r {
         a["state"] = json!(text);
         if !icon.is_empty() { a["assets"]["small_image"] = json!(icon); a["assets"]["small_text"] = json!(text); }
@@ -66,6 +67,38 @@ fn activity(start: u64, since: &mut (String, u64)) -> Value {
     if since.0 != key { *since = (key, now()); }
     a["timestamps"]["start"] = json!(since.1);
     a
+}
+
+// ---- Rocket League : le jeu écrit le rang (PartyLeaderTier) et la file dans Launch.log à chaque recherche ----
+
+const RL_MODES: &[(&str, &str)] = &[("10", "1v1"), ("11", "2v2"), ("13", "3v3"), ("27", "Hoops"), ("28", "Rumble"), ("29", "Dropshot"), ("30", "Snow Day")];
+const RL_TIERS: &[&str] = &["Bronze", "Argent", "Or", "Platine", "Diamant", "Champion", "Grand Champion"];
+
+/// Rang de la dernière recherche classée du log : {name, mode, tier, icon}.
+// shortcut: rang lu à la dernière recherche classée, sans division ; mis à jour à la recherche suivante.
+fn rl_parse(log: &str) -> Option<Value> {
+    let (mut tier, mut out) = (0u32, None);
+    for line in log.lines() {
+        if let Some(t) = line.split("PartyLeaderTier=(").nth(1).and_then(|t| t.split(')').next()?.parse().ok()) { tier = t; }
+        let playlist = line.split("StartMatchmaking ").nth(1).and_then(|l| l.split("for playlists ").nth(1)).and_then(|p| p.split_whitespace().next());
+        let Some(mode) = playlist.and_then(|p| RL_MODES.iter().find(|m| m.0 == p)) else { continue };
+        if tier == 0 { continue; }
+        let name = if tier >= 22 { "Supersonic Legend".to_string() }
+            else { format!("{} {}", RL_TIERS[((tier - 1) / 3) as usize], "I".repeat(((tier - 1) % 3 + 1) as usize)) };
+        out = Some(json!({"name": name, "mode": mode.1, "tier": tier,
+            "icon": format!("https://trackercdn.com/cdn/tracker.gg/rocket-league/ranks/s4-{tier}.png")}));
+    }
+    out
+}
+
+/// Rang Rocket League de ce PC (page « Réglages en jeu » et Rich Presence).
+pub fn rl_rank() -> Option<Value> {
+    let log = crate::gamecfg::env("USERPROFILE").join(r"Documents\My Games\Rocket League\TAGame\Logs\Launch.log");
+    rl_parse(&String::from_utf8_lossy(&std::fs::read(log).ok()?))
+}
+
+fn rl_text(v: &Value) -> (String, String) {
+    (format!("{} · {}", v["name"].as_str().unwrap_or_default(), v["mode"].as_str().unwrap_or_default()), v["icon"].as_str().unwrap_or_default().into())
 }
 
 // ---- Valorant : présence privée du Riot Client (base64 JSON) + noms et images de valorant-api.com ----
@@ -264,6 +297,15 @@ mod tests {
         let mut a = serde_json::json!({"assets": {}});
         super::valorant(&mut a, &p, &c, None);
         println!("{a}");
+    }
+
+    #[test]
+    fn rl_log() {
+        let log = "Matchmaking: PartyLeaderTier=(17)\nMatchmaking: StartMatchmaking at x in EU9 for playlists 11 on game server 1\n\
+            Matchmaking: PartyLeaderTier=(22)\nMatchmaking: StartMatchmaking at x in EU9 for playlists 6 on game server 1\n";
+        let r = super::rl_parse(log).unwrap();
+        assert_eq!((r["name"].as_str(), r["mode"].as_str()), (Some("Champion II"), Some("2v2")));
+        assert!(super::rl_parse("rien").is_none());
     }
 
     #[test]

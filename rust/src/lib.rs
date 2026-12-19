@@ -306,7 +306,7 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
         }
         // Téléphone : ce qui touche le système (connexion, cookies, secrets, APK, vidéo, alertes) passe par le plugin Kotlin / Swift.
         #[cfg(mobile)]
-        a @ ("secretGet" | "secretSet" | "open" | "installedGames" | "video" | "watchShop" | "riotAuth" | "epicLogin" | "logout" | "riotCookies" | "installApk" | "legacyStorage") => mobile::call(&app, a, &m).await,
+        a @ ("secretGet" | "secretSet" | "open" | "installedGames" | "video" | "watchShop" | "riotAuth" | "epicLogin" | "logout" | "riotCookies" | "installApk" | "legacyStorage" | "widget") => mobile::call(&app, a, &m).await,
         _ => Err(format!("action inconnue : {action}")),
     }
 }
@@ -329,6 +329,7 @@ fn pc(app: &AppHandle, m: &Value) -> Result<Value, String> {
         "gc.apply" => gamecfg::apply(id, &strs(m, "set").into_iter().filter(|v| v.len() == 3).map(|v| (v[0].clone(), v[1].clone(), v[2].clone())).collect::<Vec<_>>()),
         "gc.restore" => gamecfg::restore(id),
         "gc.sens" => Ok(gamecfg::sens()),
+        "gc.rlRank" => Ok(presence::rl_rank().unwrap_or(Value::Null)),
         "gc.bindsRead" => binds::read(id),
         "gc.bindsWrite" => binds::write(id, s(m, "account"), m.get("files").unwrap_or(&Value::Null)),
         "net.connection" => Ok(network::connection()),

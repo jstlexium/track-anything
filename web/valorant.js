@@ -387,6 +387,7 @@ async function renderStore(ctx) {
         return sk && { name: sk.name, price, image: (sk.levels[0] && sk.levels[0].displayIcon) || sk.image || '', color: tierOf(cat, sk).color || '' };
       }).filter(Boolean),
       shopEnd: now + (panel.SingleItemOffersRemainingDurationInSeconds || 0) * 1000,
+      lang: V.lang, // langue des noms quand Android relit la boutique app fermée (ShopJob)
       vp: currencyIcon(V.vp) || '',
     });
     // Favori du casier en vente dans les offres du jour : gros encart en tête (marché nocturne exclu : surprise au retournement).

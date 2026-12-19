@@ -31,6 +31,12 @@ class RankWidget : AppWidgetProvider() {
         for (id in ids) manager.updateAppWidget(id, build(ctx, manager.getAppWidgetOptions(id)))
     }
 
+    // Widget posé : la boutique est lue tout de suite, puis toutes les heures (ShopJob), sans ouvrir l'app.
+    override fun onEnabled(ctx: Context) {
+        ShopJob.schedule(ctx)
+        ShopJob.runNow(ctx)
+    }
+
     // Avant Android 12 : le lanceur ne choisit pas la mise en page, on la refait à chaque redimensionnement.
     override fun onAppWidgetOptionsChanged(ctx: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
         manager.updateAppWidget(id, build(ctx, options))
@@ -52,6 +58,9 @@ class RankWidget : AppWidgetProvider() {
         /** Données envoyées par le JS : images téléchargées (réduites) avant d'écrire, anciennes images effacées. */
         fun store(ctx: Context, data: String) {
             val w = JSONObject(data)
+            // Le JS renvoie sa dernière boutique avec chaque rang : ne pas écraser une boutique plus récente lue par ShopJob.
+            val old = try { JSONObject(file(ctx).readText()) } catch (_: Exception) { JSONObject() }
+            if (old.optLong("shopEnd") > w.optLong("shopEnd")) for (k in arrayOf("shop", "shopEnd", "vp")) w.put(k, old.opt(k))
             val urls = mutableListOf(w.optString("rankIcon"), w.optString("vp"))
             val shop = w.optJSONArray("shop")
             for (i in 0 until (shop?.length() ?: 0)) shop?.optJSONObject(i)?.let { urls += it.optString("image") }
@@ -61,6 +70,50 @@ class RankWidget : AppWidgetProvider() {
             dir(ctx).listFiles()?.forEach { if (it !in keep) it.delete() }
             file(ctx).writeText(data)
             refresh(ctx)
+        }
+
+        fun placed(ctx: Context) =
+            AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, RankWidget::class.java)).isNotEmpty()
+
+        /** Offres du jour lues par ShopJob (app fermée) : niveaux de skin → nom, image, rareté, puis même rendu que le JS. */
+        fun shop(ctx: Context, offers: List<Pair<String, Int>>, end: Long) {
+            val w = try { JSONObject(file(ctx).readText()) } catch (_: Exception) { JSONObject() }
+            val lang = w.optString("lang").ifEmpty { "fr-FR" }
+            var cat = catalog(ctx, lang, false)
+            if (offers.any { !cat.has(it.first) }) cat = catalog(ctx, lang, true) // nouveau skin : catalogue relu
+            val shop = org.json.JSONArray()
+            for ((id, price) in offers) {
+                val c = cat.optJSONArray(id) ?: continue
+                shop.put(JSONObject().put("name", c.optString(0)).put("price", price).put("image", c.optString(1)).put("color", c.optString(2)))
+            }
+            if (shop.length() == 0) return
+            if (w.optString("vp").isEmpty()) w.put("vp", "https://media.valorant-api.com/currencies/85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741/displayicon.png")
+            store(ctx, w.put("shop", shop).put("shopEnd", end).toString())
+        }
+
+        /** Niveau de skin (minuscules) → [nom, image, couleur de rareté], tiré de valorant-api et gardé (hors du dossier des images). */
+        private fun catalog(ctx: Context, lang: String, refresh: Boolean): JSONObject {
+            val f = File(ctx.filesDir, "widget-skins.json")
+            if (!refresh) try { JSONObject(f.readText()).takeIf { it.optString("lang") == lang }?.let { return it.getJSONObject("levels") } } catch (_: Exception) { }
+            val colors = HashMap<String, String>()
+            val tiers = JSONObject(ShopJob.post("https://valorant-api.com/v1/contenttiers", emptyMap(), null)).optJSONArray("data")
+            for (i in 0 until (tiers?.length() ?: 0)) tiers!!.optJSONObject(i)?.let { t ->
+                t.optString("highlightColor").takeIf { it.length >= 6 }?.let { colors[t.optString("uuid")] = "#" + it.take(6) }
+            }
+            val levels = JSONObject()
+            val skins = JSONObject(ShopJob.post("https://valorant-api.com/v1/weapons/skins?language=$lang", emptyMap(), null)).optJSONArray("data")
+            for (i in 0 until (skins?.length() ?: 0)) {
+                val s = skins!!.optJSONObject(i) ?: continue
+                val lv = s.optJSONArray("levels") ?: continue
+                // Même image que l'app : 1er niveau, sinon icône du skin, sinon rendu du 1er chroma.
+                val img = lv.optJSONObject(0)?.optString("displayIcon")?.takeIf { it.startsWith("http") }
+                    ?: s.optString("displayIcon").takeIf { it.startsWith("http") }
+                    ?: s.optJSONArray("chromas")?.optJSONObject(0)?.optString("fullRender") ?: ""
+                val row = org.json.JSONArray().put(s.optString("displayName")).put(img).put(colors[s.optString("contentTierUuid")] ?: "")
+                for (j in 0 until lv.length()) lv.optJSONObject(j)?.let { levels.put(it.optString("uuid").lowercase(), row) }
+            }
+            f.writeText(JSONObject().put("lang", lang).put("levels", levels).toString())
+            return levels
         }
 
         private fun download(url: String, to: File) {
@@ -101,7 +154,18 @@ class RankWidget : AppWidgetProvider() {
             val rank = w.optString("rank")
             v.setTextViewText(R.id.w_player, w.optString("player").ifEmpty { "Valorant" })
             v.setTextViewText(R.id.w_rank, rank.ifEmpty { "Ouvre ta Carrière" })
-            v.setTextColor(R.id.w_rank, color(w.optString("color"), Color.WHITE))
+            // Couleurs du thème de l'app (core.js applyTheme) ; sans thème reçu : Ambre.
+            val t = w.optJSONObject("theme") ?: JSONObject()
+            val light = t.optBoolean("light")
+            val text = color(t.optString("text"), 0xFFE8EAED.toInt())
+            val dim = color(t.optString("dim"), 0xFF8C96A3.toInt())
+            val accent = color(t.optString("accent"), 0xFFF5A524.toInt())
+            v.setInt(R.id.w_bg, "setColorFilter", color(t.optString("bg"), 0xFF0D1218.toInt()))
+            v.setInt(R.id.w_bg, "setImageAlpha", 0xF2)
+            v.setTextColor(R.id.w_player, dim)
+            v.setTextColor(R.id.w_rank, text)
+            v.setTextColor(R.id.w_rr, accent)
+            v.setInt(R.id.w_rr, "setBackgroundResource", if (light) R.drawable.widget_chip_light else R.drawable.widget_chip)
             v.setTextViewText(R.id.w_rr, "${w.optInt("rr")} RR")
             v.setViewVisibility(R.id.w_rr, if (w.isNull("rr")) View.GONE else View.VISIBLE)
             val icon = bitmap(ctx, w.optString("rankIcon"))
@@ -109,12 +173,14 @@ class RankWidget : AppWidgetProvider() {
             v.setViewVisibility(R.id.w_rank_icon, if (icon != null) View.VISIBLE else View.GONE)
 
             if (full) {
-                // Offres du jour : cachées une fois la boutique tournée (relue à la prochaine ouverture de la Boutique).
+                // Offres du jour : cachées une fois la boutique tournée (relue par ShopJob toutes les heures, ou par la Boutique).
                 val shop = w.optJSONArray("shop")
                 val end = w.optLong("shopEnd")
                 val live = shop != null && shop.length() > 0 && shop.optJSONObject(0) != null && end > System.currentTimeMillis()
                 v.setViewVisibility(R.id.w_shop_box, if (live) View.VISIBLE else View.GONE)
                 v.setViewVisibility(R.id.w_shop_none, if (live) View.GONE else View.VISIBLE)
+                v.setTextColor(R.id.w_shop_none, dim)
+                v.setTextColor(R.id.w_shop_title, dim)
                 if (live) {
                     v.setTextViewText(R.id.w_shop_title, "Boutique · jusqu'à " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(end)))
                     val vp = bitmap(ctx, w.optString("vp"))
@@ -125,6 +191,10 @@ class RankWidget : AppWidgetProvider() {
                         val img = bitmap(ctx, o.optString("image"))
                         if (img != null) v.setImageViewBitmap(SHOP_IMG[i], img) else v.setImageViewResource(SHOP_IMG[i], android.R.color.transparent)
                         v.setTextViewText(SHOP_NAME[i], o.optString("name"))
+                        v.setTextColor(SHOP_NAME[i], text)
+                        v.setTextColor(SHOP_PRICE[i], accent)
+                        v.setInt(SHOP[i], "setBackgroundResource", if (light) R.drawable.widget_cell_light else R.drawable.widget_cell)
+                        v.setInt(SHOP_VP[i], "setColorFilter", accent)
                         v.setTextViewText(SHOP_PRICE[i], NumberFormat.getIntegerInstance().format(o.optLong("price")))
                         v.setInt(SHOP_BAR[i], "setBackgroundColor", color(o.optString("color"), 0x33FFFFFF))
                         if (vp != null) v.setImageViewBitmap(SHOP_VP[i], vp)

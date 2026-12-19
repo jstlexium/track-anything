@@ -55,6 +55,9 @@ function applyTheme(id) {
   const root = document.documentElement;
   for (const k in v) root.style.setProperty('--' + k, v[k]);
   root.dataset.theme = p.light ? 'light' : 'dark';
+  // Widget Android aux couleurs du thème (RankWidget.kt lit des #rrggbb).
+  const hex = (c) => c[0] === '#' ? c : '#' + c.match(/\d+/g).map((n) => (+n).toString(16).padStart(2, '0')).join('');
+  widgetSet({ theme: { bg: hex(v.bg), text: hex(v.text), dim: hex(v.dim), accent: ac, light: !!p.light } });
 }
 
 // Réglages de l'app (onglet Réglages) : langue et thème, gardés sur l'appareil.

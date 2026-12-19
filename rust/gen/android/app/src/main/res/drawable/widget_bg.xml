@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fond du widget : dégradé sombre du thème Ambre, liseré discret. -->
+<!-- Fond du widget : blanc, teinté à la couleur de fond du thème de l'app (RankWidget, setColorFilter). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="270" android:startColor="#f2182029" android:endColor="#f20b1016" />
-    <stroke android:width="1dp" android:color="#1fffffff" />
+    <solid android:color="#ffffff" />
     <corners android:radius="20dp" />
 </shape>

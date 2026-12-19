@@ -40,6 +40,7 @@ class ShopJob : JobService() {
 
     companion object {
         private const val JOB_ID = 1
+        private const val NOW_ID = 2
         private const val PLATFORM = "eyJwbGF0Zm9ybVR5cGUiOiJQQyIsInBsYXRmb3JtT1MiOiJXaW5kb3dzIiwicGxhdGZvcm1PU1ZlcnNpb24iOiIxMC4wLjE5MDQyLjEuMjU2LjY0Yml0IiwicGxhdGZvcm1DaGlwc2V0IjoiVW5rbm93biJ9"
         private const val VP = "85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741"
 
@@ -57,13 +58,21 @@ class ShopJob : JobService() {
                 .build())
         }
 
+        /** Une vérification tout de suite (dès que le réseau est là) : widget qui vient d'être posé. */
+        fun runNow(ctx: Context) {
+            ctx.getSystemService(JobScheduler::class.java).schedule(JobInfo.Builder(NOW_ID, ComponentName(ctx, ShopJob::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .build())
+        }
+
         fun check(ctx: Context) {
             try { checkFortnite(ctx) } catch (_: Exception) { }
             val f = watchFile(ctx)
             if (!f.exists()) return
             val w = JSONObject(f.readText())
-            val favs = w.optJSONObject("favorites") ?: return
-            if (favs.length() == 0) return
+            val favs = w.optJSONObject("favorites") ?: JSONObject()
+            val widget = RankWidget.placed(ctx) // boutique du widget relue même sans favoris
+            if (favs.length() == 0 && !widget) return
 
             // Jeton Riot sans page : /authorize avec les cookies du compte ouvert renvoie vers …#access_token=…
             val cookies = mainThread { CookieManager.getInstance().getCookie("https://auth.riotgames.com") } ?: return
@@ -88,11 +97,12 @@ class ShopJob : JobService() {
             val offers = mutableListOf<Pair<String, Int>>()
             panel.optJSONArray("SingleItemStoreOffers").objects().forEach { offers += item(it) to cost(it.optJSONObject("Cost")) }
             // Marché nocturne exclu : un favori qui y sort reste une surprise (révélé en retournant la carte dans l'app).
+            val ends = System.currentTimeMillis() / 1000 + panel.optLong("SingleItemOffersRemainingDurationInSeconds")
+            if (widget) try { RankWidget.shop(ctx, offers, ends * 1000) } catch (_: Exception) { }
             val hits = offers.filter { favs.has(it.first) }
             if (hits.isEmpty()) return
 
             // Une fois par offre : compte, fin des offres du jour arrondie à l'heure, niveaux.
-            val ends = System.currentTimeMillis() / 1000 + panel.optLong("SingleItemOffersRemainingDurationInSeconds")
             val key = "$puuid:${Math.round(ends / 3600.0)}:${hits.map { it.first }.sorted()}"
             val prefs = ctx.getSharedPreferences("shop", Context.MODE_PRIVATE)
             if (prefs.getString("notified", null) == key) return
@@ -157,7 +167,7 @@ class ShopJob : JobService() {
         }
 
         /** POST avec `body`, GET sans. */
-        private fun post(url: String, headers: Map<String, String>, body: String?): String {
+        fun post(url: String, headers: Map<String, String>, body: String?): String {
             val c = URL(url).openConnection() as HttpURLConnection
             c.connectTimeout = 30_000
             c.readTimeout = 30_000

@@ -1,10 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Grand format : en-tête du rang (comme widget_rank_small.xml) + offres du jour sur une ligne, qui grandissent avec le widget. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/w_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_bg"
+        android:tint="#f20d1218" />
+
+<LinearLayout
+    android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
     android:orientation="vertical"
     android:padding="12dp">
 
@@ -73,7 +84,7 @@
         android:layout_weight="1"
         android:visibility="gone"
         android:gravity="center"
-        android:text="Ouvre la Boutique pour voir les offres du jour"
+        android:text="La boutique du jour arrive ici toute seule (compte Riot connecté dans l'app)"
         android:textColor="#8c96a3"
         android:textSize="12sp" />
 
@@ -346,3 +357,4 @@
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
+</FrameLayout>

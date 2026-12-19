@@ -65,7 +65,7 @@ jobs:
       # Annonce dans le salon Changelog du Discord (ping « Notif APK »). Sans le secret DISCORD_TOKEN : rien.
       - name: Annonce Discord
         # Commit avec « no-announce: true » : pas de nouvelle annonce (celle déjà postée est modifiée à la main, sans ping).
-        if: ${{ !contains(github.event.head_commit.message, 'no-announce: true') }}
+        if: ${{ !contains(github.event.head_commit.message, 'no-announce') }}
         continue-on-error: true
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}

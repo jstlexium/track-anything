@@ -14,7 +14,7 @@ permissions:
 jobs:
   ipa:
     # Commit avec « android-only: true » : rien de nouveau pour l'iPhone, pas d'IPA ni d'annonce.
-    if: ${{ !contains(github.event.head_commit.message, 'android-only: true') }}
+    if: ${{ !contains(github.event.head_commit.message, 'android-only') }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

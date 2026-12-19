@@ -116,6 +116,15 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
         reply(invoke, ok, null)
     }
 
+    // Ouvert par un appui sur le widget : onglet demandé (« valorant/store »), donné une seule fois.
+    @Command fun launchTab(invoke: Invoke) {
+        main.post {
+            val tab = activity.intent?.getStringExtra("tab")
+            activity.intent?.removeExtra("tab")
+            reply(invoke, tab, null)
+        }
+    }
+
     @Command fun riotAuth(invoke: Invoke) {
         val silent = !args(invoke).optBoolean("interactive")
         main.post { Auth(riot = true, silent = silent, invoke).start() }
@@ -179,6 +188,7 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     override fun onNewIntent(intent: Intent) {
+        if (intent.hasExtra("tab")) activity.intent = intent // app déjà ouverte : launchTab le lira au retour au premier plan
         if (intent.action == INSTALL_STATUS
             && intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             @Suppress("DEPRECATION")

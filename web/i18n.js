@@ -10,6 +10,13 @@ const EN = {
   'Joueurs de ta région seulement. Le casier d\'un autre joueur n\'est pas lisible : Riot le refuse (ses skins équipés se voient dans Tracker Live, en partie avec lui).':
     'Players from your region only. Another player\'s collection can\'t be read: Riot refuses it (their equipped skins show in Tracker Live, in a match with them).',
   'Bannières': 'Banners', 'Réglages': 'Settings', 'Compte': 'Account', 'Rétrécir': 'Smaller', 'Agrandir': 'Larger',
+  'Widget iPhone': 'iPhone widget', 'Code du widget': 'Widget code',
+  'Appui long sur l\'écran d\'accueil → ＋ → Track Anything. Puis appui long sur le widget → Modifier le widget → colle ce code. iOS 17 ou plus.':
+    'Long-press the Home Screen → ＋ → Track Anything. Then long-press the widget → Edit Widget → paste this code. iOS 17 or later.',
+  'Noël': 'Christmas', 'Édition limitée': 'Limited edition', 'Saison': 'Seasonal', 'Joyeux Noël !': 'Merry Christmas!', '🎁 Garder le thème Noël': '🎁 Keep the Christmas theme', 'Non merci': 'No thanks',
+  'Track Anything se met aux couleurs de Noël : neige, guirlande lumineuse, vert sapin et rouge. Tu le gardes ?':
+    'Track Anything dresses up for Christmas: snow, fairy lights, pine green and red. Keep it?',
+  'Tu peux le changer quand tu veux dans Réglages › Thème.': 'You can change it anytime in Settings › Theme.',
   'Réessayer': 'Retry', 'Actualiser': 'Refresh', 'Chargement…': 'Loading…', 'Charger plus': 'Load more',
   'Se déconnecter': 'Sign out', 'Recherche…': 'Searching…', 'Aucune vidéo trouvée': 'No video found',
   'YouTube injoignable': 'YouTube unreachable', '▶ Présentation YouTube': '▶ YouTube showcase',

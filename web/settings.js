@@ -72,10 +72,21 @@ async function renderSettings() {
           setPref('presence', on);
           call('presence.on', { on }).catch((e) => alert(errorText(e)));
         })) : null) : null,
+    IOS_APP ? setGroup('Widget iPhone', setRow(null, 'Code du widget',
+      'Appui long sur l\'écran d\'accueil → ＋ → Track Anything. Puis appui long sur le widget → Modifier le widget → colle ce code. iOS 17 ou plus.',
+      h('button.btn.small.ghost', {
+        onclick: async (e) => {
+          const ok = await navigator.clipboard.writeText(widgetCode()).then(() => true, () => false);
+          e.currentTarget.textContent = ok ? tr('Copié') : widgetCode();
+        },
+      }, widgetCode().replace(/(.{5})/, '$1-')))) : null,
     setGroup('Apparence',
-      h('div.set-row.col', h('b', 'Thème'), h('div.themes', { role: 'radiogroup', 'aria-label': tr('Thème') }, PALETTES.map((p) => h('label',
-        h('input', { type: 'radio', name: 'theme', checked: PREFS.theme === p.id, onchange: () => { setPref('theme', p.id); applyTheme(p.id); } }),
-        h('span.mini', { style: { '--b': p.bg, '--a': p.accent, '--l': p.light ? '#000' : '#fff' } }), h('small', p.name))))),
+      // Thèmes d'une saison (Noël…) en premier, à part : « Édition limitée », puis les thèmes de toujours.
+      ...[[true, 'Édition limitée'], [false, 'Thème']].map(([limited, title]) => h('div.set-row.col' + (limited ? '.limited' : ''),
+        h('b', title, limited ? h('span.tag', 'Saison') : null),
+        h('div.themes', { role: 'radiogroup', 'aria-label': tr(title) }, PALETTES.filter((p) => !!p.limited === limited).map((p) => h('label',
+          h('input', { type: 'radio', name: 'theme', checked: PREFS.theme === p.id, onchange: () => { setPref('theme', p.id); applyTheme(p.id); } }),
+          h('span.mini' + (p.xmas ? '.xmas' : ''), { style: { '--b': p.bg, '--a': p.accent, '--l': p.light ? '#000' : '#fff' } }), h('small', p.name)))))),
       // Changer de langue recharge la page : catalogues et noms d'objets sont relus dans la nouvelle langue.
       setRow(null, 'Langue', null, h('div.seg', [['fr', 'Français'], ['en', 'English']].map(([id, label]) =>
         h('button' + (PREFS.lang === id ? '.on' : ''), { onclick: () => { setPref('lang', id); location.reload(); } }, label))))),
@@ -244,7 +255,7 @@ async function checkAndroidUpdate(manual = false, quiet = false) {
   if (!quiet) show();
 }
 if (NATIVE) {
-  setTimeout(() => checkAndroidUpdate().catch(() => {}), 2000);
+  setTimeout(() => checkAndroidUpdate().catch(() => {}).then(() => xmasOffer()), 2000); // thème Noël proposé après
   // PC : l'app reste des jours dans la zone de notification ; revérifiée toutes les 6 h (sans rouvrir la fiche).
   setInterval(() => checkAndroidUpdate(false, true).catch(() => {}), 6 * 3600e3);
 }

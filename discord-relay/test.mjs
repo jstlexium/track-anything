@@ -62,5 +62,12 @@ assert.equal(st['7jParVersion']['2.3.0'], 2);
 const page = await (await worker.fetch(new Request('https://w/stats?key=admin', { headers: { Accept: 'text/html' } }), env)).text();
 assert.match(page, /<b>2<\/b>/, 'page HTML : 2 en ligne');
 if (process.env.PAGE) (await import('node:fs')).writeFileSync(process.env.PAGE, page);
+// Widget iPhone : écrit par l'app, relu par le widget avec le même code.
+assert.equal((await req('/widget', { code: 'court', data: '{}' })).status, 400, 'code filtré');
+assert.equal((await req('/widget', { code: 'ABCDE-FGH23', data: 'pas du json' })).status, 400);
+assert.equal((await req('/widget', { code: 'abcde-fgh23', data: JSON.stringify({ rank: 'Ascendant 2', rr: 47 }) })).status, 200);
+assert.deepEqual(await (await req('/widget?code=ABCDEFGH23')).json(), { rank: 'Ascendant 2', rr: 47 });
+assert.equal((await req('/widget?code=ZZZZZZZZZZ')).status, 404);
+assert.equal((await req('/widget', { code: 'ABCDEFGH23', data: JSON.stringify({ x: 'a'.repeat(40000) }) })).status, 413);
 console.log('worker : tous les tests OK');
 

@@ -2,6 +2,7 @@ import Security
 import Tauri
 import UIKit
 import WebKit
+import WidgetKit
 
 // Plugin « native » de l'app iPhone (Tauri) : reprise de l'ancienne coquille (ios/App/AppDelegate.swift) pour ce que la
 // page ne peut pas faire seule : trousseau, pages de connexion Riot / Epic, cookies, vidéo, ancien stockage.
@@ -48,6 +49,12 @@ class NativePlugin: Plugin {
             add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
             SecItemAdd(add as CFDictionary, nil)
         }
+        invoke.resolve(["v": true] as JsonObject)
+    }
+
+    // Widget de l'écran d'accueil (rust/ios-widget) : données envoyées au relais par le JS, widget redessiné tout de suite.
+    @objc public func widget(_ invoke: Invoke) {
+        WidgetCenter.shared.reloadAllTimelines()
         invoke.resolve(["v": true] as JsonObject)
     }
 

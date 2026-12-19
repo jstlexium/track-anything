@@ -37,11 +37,55 @@ jobs:
         run: |
           npm install && npm run tauri -- ios init --ci
           npm run tauri -- icon icons/icon-mobile.png
+      # Widget iPhone (rust/ios-widget, iOS 17+) : extension WidgetKit ajoutée au projet généré par Tauri, embarquée dans l'app.
+      - name: Widget iPhone (extension WidgetKit)
+        working-directory: rust/gen/apple
+        run: |
+          V=$(echo "$APP_VERSION.0.0" | cut -d. -f1-3)
+          python3 - "$V" <<'PY'
+          import sys
+          v = sys.argv[1]
+          s = open('project.yml').read()
+          # 1re liste « dependencies » = celle de la cible de l'app (seule cible du modèle Tauri).
+          assert '\n    dependencies:\n' in s
+          s = s.replace('\n    dependencies:\n', '\n    dependencies:\n      - target: TrackAnythingWidget\n', 1)
+          s = s.rstrip('\n') + f'''
+            TrackAnythingWidget:
+              type: app-extension
+              platform: iOS
+              deploymentTarget: "17.0"
+              sources:
+                - path: ../../ios-widget
+              info:
+                path: TrackAnythingWidget/Info.plist
+                properties:
+                  CFBundleDisplayName: Track Anything
+                  CFBundleShortVersionString: "{v}"
+                  CFBundleVersion: "{v}"
+                  NSExtension:
+                    NSExtensionPointIdentifier: com.apple.widgetkit-extension
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.jstlexium.manageeverything.games.widget
+                  PRODUCT_NAME: TrackAnythingWidget
+                  SWIFT_VERSION: "5.0"
+                  TARGETED_DEVICE_FAMILY: "1,2"
+                  SKIP_INSTALL: YES
+              dependencies:
+                - sdk: WidgetKit.framework
+                - sdk: SwiftUI.framework
+          '''.rstrip() + '\n'
+          open('project.yml', 'w').write(s)
+          PY
+          tail -30 project.yml
+          xcodegen generate
       - name: Compilation Rust + IPA (sans signature)
         working-directory: rust
         run: npm run tauri -- ios build --target aarch64 --no-sign --ci
       - name: IPA
-        run: cp rust/gen/apple/build/arm64/*.ipa TrackAnything.ipa
+        run: |
+          cp rust/gen/apple/build/arm64/*.ipa TrackAnything.ipa
+          unzip -l TrackAnything.ipa | grep 'PlugIns/TrackAnythingWidget.appex/' || { echo "::error::widget absent de l'IPA"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: TrackAnything-ipa
@@ -49,6 +93,7 @@ jobs:
       # Une release par build, comme celles du PC (tag ios-v<date-heure>), sans prendre la place de « Latest » (setup Windows).
       # Puis supprime les anciennes releases iPhone (et leur tag) : il n'en reste qu'une.
       - name: Publier l'IPA
+        if: github.ref == 'refs/heads/main'  # autre branche : build de test, ni release ni annonce
         env:
           GH_TOKEN: ${{ github.token }}
         # Notes = message du commit, sans Co-Authored-By (comme l'APK). Rebuild sans nouvelle version : release remplacée.
@@ -61,6 +106,7 @@ jobs:
             | xargs -r -n1 gh release delete --yes --cleanup-tag
       # Annonce dans le salon Changelog du Discord (ping « Notif iOS »), même format que l'APK. Sans DISCORD_TOKEN : rien.
       - name: Annonce Discord
+        if: github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
@@ -89,6 +135,7 @@ jobs:
             -F "payload_json=<payload.json;type=application/json" "${FILES[@]}" > /dev/null
       # Met à jour le lien iPhone du message fixe du salon Téléchargement (ancien tag ios-v… → nouveau).
       - name: Lien du salon Téléchargement
+        if: github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}

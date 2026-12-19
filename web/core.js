@@ -24,6 +24,9 @@ const NATIVE = (window.webkit && window.webkit.messageHandlers && window.webkit.
     }),
   });
 const DAY = 86400e3;
+// App iPhone (Tauri) ; widgetTimer : envoi groupé des données du widget iPhone (widgetSet). Déclarés avant applyTheme().
+const IOS_APP = !!window.TAURI && !window.PC && !window.android;
+let widgetTimer = 0;
 
 // Thèmes = ceux du PC (Shell/AppPalettes.cs) : fond + accent + sombre / clair ; les autres couleurs en sont tirées.
 const PALETTES = [
@@ -36,7 +39,48 @@ const PALETTES = [
   { id: 'clair', name: 'Clair', light: true, bg: '#e7ecf0', accent: '#a65a00' },
   { id: 'lavande', name: 'Lavande', light: true, bg: '#eeecf4', accent: '#6d4ae0' },
   { id: 'papier', name: 'Papier', light: true, bg: '#f2eee8', accent: '#c2410c' },
+  // Noël : vert sapin + rouge, avec neige, guirlande et décorations (style.css, html[data-xmas]).
+  // limited : rangé à part dans Réglages, « Édition limitée ».
+  { id: 'noel', name: 'Noël', bg: '#0b1a14', accent: '#e23b45', xmas: true, limited: true },
 ];
+
+/** Neige du thème Noël : flocons dessinés sur un canvas par-dessus l'app (sans clic), coupée si l'animation est réduite. */
+const snow = { canvas: null, flakes: [], raf: 0 };
+function xmasSnow(on) {
+  if (!on || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    cancelAnimationFrame(snow.raf);
+    if (snow.canvas) snow.canvas.remove();
+    snow.canvas = null;
+    return;
+  }
+  if (snow.canvas) return;
+  const cv = snow.canvas = document.createElement('canvas');
+  cv.id = 'snow';
+  document.body.append(cv);
+  const ctx = cv.getContext('2d');
+  const fit = () => {
+    const r = devicePixelRatio || 1;
+    cv.width = innerWidth * r; cv.height = innerHeight * r;
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+    const n = Math.min(150, Math.round(innerWidth * innerHeight / 7500));
+    snow.flakes = Array.from({ length: n }, (_, i) => snow.flakes[i] || flake(true));
+  };
+  const flake = (anywhere) => ({ x: Math.random() * innerWidth, y: anywhere ? Math.random() * innerHeight : -6,
+    r: 1 + Math.random() * 2.4, v: 0.3 + Math.random() * 0.7, a: Math.random() * 6.28, o: 0.35 + Math.random() * 0.55 });
+  addEventListener('resize', () => snow.canvas && fit());
+  fit();
+  const tick = () => {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (const [i, f] of snow.flakes.entries()) {
+      f.y += f.v; f.a += 0.012; f.x += Math.sin(f.a) * 0.35;
+      if (f.y > innerHeight + 6) snow.flakes[i] = flake(false);
+      ctx.globalAlpha = f.o;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.28); ctx.fillStyle = '#fff'; ctx.fill();
+    }
+    snow.raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
 /** Pose les variables CSS du thème `id` ; data-theme = dark / light garde les règles propres au clair (style.css). */
 function applyTheme(id) {
   const p = PALETTES.find((x) => x.id === id) || PALETTES[0];
@@ -55,9 +99,11 @@ function applyTheme(id) {
   const root = document.documentElement;
   for (const k in v) root.style.setProperty('--' + k, v[k]);
   root.dataset.theme = p.light ? 'light' : 'dark';
+  root.toggleAttribute('data-xmas', !!p.xmas);
+  xmasSnow(!!p.xmas);
   // Widget Android aux couleurs du thème (RankWidget.kt lit des #rrggbb).
   const hex = (c) => c[0] === '#' ? c : '#' + c.match(/\d+/g).map((n) => (+n).toString(16).padStart(2, '0')).join('');
-  widgetSet({ theme: { bg: hex(v.bg), text: hex(v.text), dim: hex(v.dim), accent: ac, light: !!p.light } });
+  widgetSet({ theme: { bg: hex(v.bg), text: hex(v.text), dim: hex(v.dim), accent: ac, light: !!p.light, xmas: !!p.xmas } });
 }
 
 // Réglages de l'app (onglet Réglages) : langue et thème, gardés sur l'appareil.
@@ -456,7 +502,14 @@ async function start() {
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem('nav')) || []; } catch { /* rien */ }
   go(saved[0], saved[1]);
-  if (NATIVE) { ping(); setInterval(ping, 10 * 6e4); }
+  if (!NATIVE) xmasOffer(); // app : après les nouveautés / la mise à jour (settings.js)
+  // Android : ouvert par un appui sur le widget → Carrière ou Boutique (au lancement et au retour au premier plan).
+  if (window.android) {
+    const fromWidget = () => call('launchTab').then((t) => { if (t) go(...t.split('/')); }).catch(() => { /* ancienne app */ });
+    fromWidget();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) fromWidget(); });
+  }
+  if (NATIVE) { ping(); setInterval(ping, 10 * 6e4); document.addEventListener('visibilitychange', ping); }
   if (window.PC) {
     call('presence.on', { on: PREFS.presence }).catch(() => {});
     for (const g of ['valorant', 'fortnite']) {
@@ -467,6 +520,36 @@ async function start() {
   }
 }
 
+/** Du 1er décembre au 6 janvier : propose le thème Noël une fois par saison, avec l'aperçu en direct derrière la fiche. */
+function xmasOffer() {
+  const d = new Date();
+  const season = d.getMonth() === 11 ? d.getFullYear() : d.getMonth() === 0 && d.getDate() <= 6 ? d.getFullYear() - 1 : 0;
+  if (!season || PREFS.theme === 'noel' || localStorage.getItem('xmas-offer') === String(season)) return;
+  // Une autre fiche ouverte (nouveautés, mise à jour) : proposé une fois qu'elle est fermée.
+  if (!sheet.hidden) {
+    const later = new MutationObserver(() => { if (sheet.hidden) { later.disconnect(); setTimeout(xmasOffer, 400); } });
+    return later.observe(sheet, { attributes: true, attributeFilter: ['hidden'] });
+  }
+  localStorage.setItem('xmas-offer', String(season));
+  const before = PREFS.theme;
+  let kept = false;
+  applyTheme('noel');
+  openSheet(h('div.xmas-offer',
+    h('div.tree', '🎄'),
+    h('h3', 'Joyeux Noël !'),
+    h('p.muted', 'Track Anything se met aux couleurs de Noël : neige, guirlande lumineuse, vert sapin et rouge. Tu le gardes ?'),
+    h('button.btn', { onclick: () => { kept = true; setPref('theme', 'noel'); closeSheet(); } }, '🎁 Garder le thème Noël'),
+    h('button.btn.ghost', { onclick: closeSheet }, 'Non merci'),
+    h('p.small.muted', 'Tu peux le changer quand tu veux dans Réglages › Thème.')));
+  // Fiche fermée sans garder le thème (bouton, ✕ ou clic à côté) : thème d'avant remis.
+  const watch = new MutationObserver(() => {
+    if (!sheet.hidden) return;
+    watch.disconnect();
+    if (!kept) applyTheme(before);
+  });
+  watch.observe(sheet, { attributes: true, attributeFilter: ['hidden'] });
+}
+
 /** PC : rang (texte + icône) montré dans la Rich Presence Discord quand le jeu tourne (rust/src/presence.rs), gardé pour le prochain lancement. */
 function presenceRank(game, text, icon) {
   if (!window.PC) return;
@@ -474,14 +557,30 @@ function presenceRank(game, text, icon) {
   call('presence', { game, text, icon }).catch(() => { /* ancienne app */ });
 }
 
-/** Android : widget de l'écran d'accueil (RankWidget.kt), rang et/ou boutique du jour fusionnés dans le dernier état. */
+/** Widget de l'écran d'accueil, rang et/ou boutique du jour fusionnés dans le dernier état.
+ *  Android : RankWidget.kt lit un fichier de l'app. iPhone : le widget (rust/ios-widget) n'a pas accès à l'app,
+ *  il relit ces données au relais avec le code de Réglages › Widget iPhone (pseudo jamais envoyé). */
+function widgetCode() {
+  let c = localStorage.getItem('widget-code');
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sans O/0/I/1 : se recopie sans erreur
+  if (!c) localStorage.setItem('widget-code', c = Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => A[b % 32]).join(''));
+  return c;
+}
 function widgetSet(part) {
-  if (!window.android) return;
+  if (!window.android && !IOS_APP) return;
   let w = {};
   try { w = JSON.parse(localStorage.getItem('widget')) || {}; } catch { /* rien */ }
   Object.assign(w, part);
   localStorage.setItem('widget', JSON.stringify(w));
-  call('widget', { data: JSON.stringify(w) }).catch(() => { /* ancienne app */ });
+  if (window.android) return call('widget', { data: JSON.stringify(w) }).catch(() => { /* ancienne app */ });
+  // iPhone : un seul envoi pour les appels groupés (thème + rang + boutique au lancement), puis widget redessiné.
+  clearTimeout(widgetTimer);
+  widgetTimer = setTimeout(() => {
+    const { player, ...safe } = w;
+    http('https://manage-everything-discord.manageeverything.workers.dev/widget', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: widgetCode(), data: JSON.stringify(safe) }),
+    }).then(() => call('widget').catch(() => {})).catch(() => { /* hors ligne : au prochain envoi */ });
+  }, 1500);
 }
 /** Bouton « Ajouter le widget » (Android 8+) : caché tant que le lanceur n'a pas dit qu'il sait le poser. */
 function widgetButton(style = {}) {
@@ -493,7 +592,8 @@ function widgetButton(style = {}) {
 /** Statistiques anonymes : identifiant tiré au hasard (jamais lié au PC ni aux comptes) + version + plateforme,
  *  toutes les 10 min, au relais (discord-relay/worker.js, /ping). Coupé dans Réglages → PREFS.stats. */
 async function ping() {
-  if (!PREFS.stats) return;
+  // App cachée (téléphone en arrière-plan) ou fenêtre PC fermée dans la zone de notification : pas « en ligne ».
+  if (!PREFS.stats || document.hidden || (window.PC && !await call('shown').catch(() => true))) return;
   let id = localStorage.getItem('install-id');
   // randomUUID exige un contexte sécurisé (pas garanti sur le schéma tauri:// d'iOS) : repli sur getRandomValues.
   if (!id) localStorage.setItem('install-id', id = crypto.randomUUID ? crypto.randomUUID()

@@ -853,9 +853,17 @@ function careerAct(c) {
 }
 const inCareerAct = (c, id, m) => !id || (c.season[id] && m.start >= c.season[id].start && m.start < c.season[id].end);
 
+const compMatches = (matches) => matches.filter((m) => /competitive/.test(m.queue) && m.rr != null).sort((a, b) => a.start - b.start);
+/** Classées du jour (heure locale) : ±RR, victoires, défaites, nombre ; envoyé aussi au widget Android. */
+function careerDay(matches) {
+  const day = new Date().setHours(0, 0, 0, 0);
+  const list = compMatches(matches).filter((m) => m.start >= day);
+  return { day, rr: list.reduce((t, m) => t + m.rr, 0), w: list.filter((m) => m.result > 0).length, l: list.filter((m) => m.result < 0).length, n: list.length };
+}
+
 /** Bilan du jour + courbe du RR gagné sur l'acte en cours (parties classées lues par l'app, ±RR connu). */
 function careerTrend(c, matches, head = (t) => h('h2', t)) {
-  const comp = matches.filter((m) => /competitive/.test(m.queue) && m.rr != null).sort((a, b) => a.start - b.start);
+  const comp = compMatches(matches);
   const today = new Date().setHours(0, 0, 0, 0);
   const day = comp.filter((m) => m.start >= today);
   const act = comp.filter((m) => inCareerAct(c, c.currentAct, m)).slice(-50);
@@ -1093,7 +1101,7 @@ async function careerBody(s, me, force = false) {
     if (me === s.puuid && !onConsole) {
       const t = c.tier(c.currentAct, rank.tier);
       presenceRank('valorant', t.name + (rank.tier ? ` · ${rank.rr} RR` : ''), t.icon || '');
-      widgetSet({ player: s.player, rank: t.name, rr: rank.tier ? rank.rr : null, color: t.color || null, rankIcon: t.icon || '' });
+      widgetSet({ player: s.player, rank: t.name, rr: rank.tier ? rank.rr : null, color: t.color || null, rankIcon: t.icon || '', today: careerDay(saved.matches || []), rankAt: Date.now() });
     }
     if (window.PC) return [reading, await pcCareer({ s, me, c, saved, mmr, rank, mastery, limited, loadMatches, onConsole })];
 

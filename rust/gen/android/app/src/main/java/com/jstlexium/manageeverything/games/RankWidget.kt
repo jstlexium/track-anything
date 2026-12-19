@@ -61,6 +61,8 @@ class RankWidget : AppWidgetProvider() {
             // Le JS renvoie sa dernière boutique avec chaque rang : ne pas écraser une boutique plus récente lue par ShopJob.
             val old = try { JSONObject(file(ctx).readText()) } catch (_: Exception) { JSONObject() }
             if (old.optLong("shopEnd") > w.optLong("shopEnd")) for (k in arrayOf("shop", "shopEnd", "vp")) w.put(k, old.opt(k))
+            // Pareil pour le rang : ShopJob le relit toutes les heures, le JS renvoie le sien (plus ancien) à chaque thème.
+            if (old.optLong("rankAt") > w.optLong("rankAt")) for (k in arrayOf("rank", "rr", "rankIcon", "color", "today", "rankAt")) w.put(k, old.opt(k))
             // Icône du rang absente (rang lu par une ancienne version, Carrière pas rouverte) : retrouvée d'après le nom.
             val rank = w.optString("rank")
             if (w.optString("rankIcon").isEmpty() && rank.isNotEmpty()) {
@@ -74,7 +76,7 @@ class RankWidget : AppWidgetProvider() {
                 cached(ctx, url).also { f -> if (!f.exists()) try { download(url, f) } catch (_: Exception) { } }
             }.toSet()
             dir(ctx).listFiles()?.forEach { if (it !in keep) it.delete() }
-            file(ctx).writeText(data)
+            file(ctx).writeText(w.toString())
             refresh(ctx)
         }
 
@@ -90,6 +92,43 @@ class RankWidget : AppWidgetProvider() {
                 }
             }
             return ""
+        }
+
+        /** Rang et bilan du jour lus par ShopJob (competitiveupdates, dernières classées), app fermée. */
+        fun rank(ctx: Context, updates: JSONObject) {
+            val matches = updates.optJSONArray("Matches") ?: return
+            val w = try { JSONObject(file(ctx).readText()) } catch (_: Exception) { JSONObject() }
+            val last = matches.optJSONObject(0)
+            val tier = last?.optInt("TierAfterUpdate") ?: 0
+            // shortcut: rang de la dernière classée, même d'un acte passé (placement en cours) ; la Carrière fait mieux.
+            if (tier > 0) tier(tier, w.optString("lang").ifEmpty { "fr-FR" })?.let { (name, icon) ->
+                w.put("rank", name).put("rankIcon", icon).put("rr", last!!.optInt("RankedRatingAfterUpdate"))
+            }
+            var rr = 0; var win = 0; var loss = 0; var n = 0
+            for (i in 0 until matches.length()) {
+                val m = matches.optJSONObject(i) ?: continue
+                if (m.optLong("MatchStartTime") < midnight()) continue
+                val e = m.optInt("RankedRatingEarned")
+                rr += e; n++
+                if (e > 0) win++ else if (e < 0) loss++ // shortcut: V/D d'après le RR (nul = peu de RR) ; la Carrière envoie les vrais
+            }
+            store(ctx, w.put("today", JSONObject().put("day", midnight()).put("rr", rr).put("w", win).put("l", loss).put("n", n))
+                .put("rankAt", System.currentTimeMillis()).toString())
+        }
+
+        private fun midnight() = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        /** Nom et grande icône du rang n° `tier` dans le dernier barème de valorant-api. */
+        private fun tier(tier: Int, lang: String): Pair<String, String>? {
+            val sets = JSONObject(ShopJob.post("https://valorant-api.com/v1/competitivetiers?language=$lang", emptyMap(), null)).optJSONArray("data") ?: return null
+            val tiers = sets.optJSONObject(sets.length() - 1)?.optJSONArray("tiers") ?: return null
+            for (i in 0 until tiers.length()) {
+                val t = tiers.optJSONObject(i) ?: continue
+                if (t.optInt("tier") == tier) return t.optString("tierName") to (t.optString("largeIcon").takeIf { it.startsWith("http") } ?: t.optString("smallIcon"))
+            }
+            return null
         }
 
         fun placed(ctx: Context) =
@@ -172,7 +211,8 @@ class RankWidget : AppWidgetProvider() {
         private fun views(ctx: Context, w: JSONObject, full: Boolean): RemoteViews {
             val v = RemoteViews(ctx.packageName, if (full) R.layout.widget_rank else R.layout.widget_rank_small)
             val rank = w.optString("rank")
-            v.setTextViewText(R.id.w_player, w.optString("player").ifEmpty { "Valorant" })
+            val xmas = w.optJSONObject("theme")?.optBoolean("xmas") == true // thème Noël de l'app
+            v.setTextViewText(R.id.w_player, (if (xmas) "🎄 " else "") + w.optString("player").ifEmpty { "Valorant" })
             v.setTextViewText(R.id.w_rank, rank.ifEmpty { "Ouvre ta Carrière" })
             // Couleurs du thème de l'app (core.js applyTheme) ; sans thème reçu : Ambre.
             val t = w.optJSONObject("theme") ?: JSONObject()
@@ -193,6 +233,15 @@ class RankWidget : AppWidgetProvider() {
             v.setViewVisibility(R.id.w_rank_icon, if (icon != null) View.VISIBLE else View.GONE)
 
             if (full) {
+                // Bilan du jour (Carrière ou ShopJob) : caché tant qu'aucune classée aujourd'hui. Le JS envoie le jour en heure locale.
+                val today = w.optJSONObject("today")
+                val played = today != null && today.optLong("day") == midnight() && today.optInt("n") > 0
+                v.setViewVisibility(R.id.w_today, if (played) View.VISIBLE else View.GONE)
+                if (played) {
+                    val rr = today!!.optInt("rr")
+                    v.setTextViewText(R.id.w_today, "Aujourd'hui ${if (rr > 0) "+" else ""}$rr RR · ${today.optInt("w")} V ${today.optInt("l")} D")
+                    v.setTextColor(R.id.w_today, if (rr > 0) 0xFF3ECF8E.toInt() else if (rr < 0) 0xFFFF5C6C.toInt() else dim)
+                }
                 // Offres du jour : cachées une fois la boutique tournée (relue par ShopJob toutes les heures, ou par la Boutique).
                 val shop = w.optJSONArray("shop")
                 val end = w.optLong("shopEnd")
@@ -223,8 +272,12 @@ class RankWidget : AppWidgetProvider() {
                 }
             }
 
-            val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE))
+            // Appui : rang → Carrière, offres → Boutique (lu par l'action launchTab de NativePlugin).
+            fun open(code: Int, tab: String) = PendingIntent.getActivity(ctx, code,
+                Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("tab", tab),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            v.setOnClickPendingIntent(R.id.w_root, open(0, "valorant/career"))
+            if (full) v.setOnClickPendingIntent(R.id.w_shop_box, open(3, "valorant/store"))
             return v
         }
     }

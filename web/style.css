@@ -484,3 +484,48 @@ input.search { width: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius:
 .gc-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
 .gc-table th { text-align: left; font-weight: 600; color: var(--dim); }
 .gc-table td, .gc-table th { padding: 5px 8px 5px 0; border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); vertical-align: top; }
+
+/* ---- Thème Noël (core.js : palette « noel », html[data-xmas]) : neige, guirlande, chapeau sur le logo, cartes enneigées ---- */
+#snow { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 21; pointer-events: none; }
+html[data-xmas] { --gold: #f2c14e; --good: #3ecf8e; }
+html[data-xmas] body { background-image: radial-gradient(ellipse 70% 45% at 10% -5%, rgba(226,59,69,.16), transparent 70%),
+  radial-gradient(ellipse 60% 40% at 95% 105%, rgba(46,160,90,.18), transparent 70%); background-attachment: fixed; }
+/* Guirlande : fil + ampoules (fond répété), halo qui saute d'une ampoule à l'autre (::after, position du fond animée). */
+html[data-xmas] body::before, html[data-xmas] body::after { content: ""; position: fixed; z-index: 7; left: 0; right: 0;
+  top: var(--safe-top); height: 24px; pointer-events: none; background-repeat: repeat-x; background-size: 180px 24px; }
+html[data-xmas] body::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='24'%3E%3Cpath d='M0 3Q22.5 13 45 3T90 3T135 3T180 3' fill='none' stroke='%231c3a2c' stroke-width='1.6'/%3E%3Cg stroke='%23000' stroke-opacity='.25' stroke-width='.6'%3E%3Crect x='20.5' y='6.5' width='4' height='3' rx='.8' fill='%23b9a46a'/%3E%3Cellipse cx='22.5' cy='14' rx='3.6' ry='5' fill='%23ff4d5a'/%3E%3Crect x='65.5' y='6.5' width='4' height='3' rx='.8' fill='%23b9a46a'/%3E%3Cellipse cx='67.5' cy='14' rx='3.6' ry='5' fill='%23ffd24d'/%3E%3Crect x='110.5' y='6.5' width='4' height='3' rx='.8' fill='%23b9a46a'/%3E%3Cellipse cx='112.5' cy='14' rx='3.6' ry='5' fill='%2347d982'/%3E%3Crect x='155.5' y='6.5' width='4' height='3' rx='.8' fill='%23b9a46a'/%3E%3Cellipse cx='157.5' cy='14' rx='3.6' ry='5' fill='%2366b3ff'/%3E%3C/g%3E%3C/svg%3E"); }
+html[data-xmas] body::after { height: 40px; margin-top: -8px; background-size: 90px 40px;
+  background-image: radial-gradient(circle at 22.5px 22px, rgba(255,246,210,.75) 0 2px, rgba(255,230,160,.28) 5px, transparent 13px);
+  animation: xmas-chase 1.6s steps(1) infinite; }
+@keyframes xmas-chase { 0% { background-position-x: 0; } 50% { background-position-x: 45px; } }
+html[data-xmas]:not(.pc) #top { padding-top: calc(22px + var(--safe-top)); }
+html.pc[data-xmas] body::before, html.pc[data-xmas] body::after { left: 256px; top: 40px; }
+html.pc[data-xmas] body::after { top: 32px; }
+/* Chapeau de Père Noël sur le logo. */
+html[data-xmas] .brand, html[data-xmas] #pctitle .logo span.tile { position: relative; overflow: visible; }
+html[data-xmas] .brand::before, html[data-xmas] #pctitle .logo span.tile::before { content: ""; position: absolute; left: -5px; top: -9px;
+  width: 20px; height: 16px; transform: rotate(-18deg); pointer-events: none; background: no-repeat center / contain
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M4 25C8 9 20 2 33 8l2 10c-6-6-13-4-15 7z' fill='%23e23b45'/%3E%3Crect x='1' y='22' width='24' height='8' rx='4' fill='%23fff'/%3E%3Ccircle cx='35' cy='19' r='4.5' fill='%23fff'/%3E%3C/svg%3E"); }
+/* Cartes : liseré de neige en haut ; titres avec un flocon doré ; boutons sucre d'orge. */
+html[data-xmas] .card { background-image: radial-gradient(circle at 7px -1px, rgba(255,255,255,.55) 0 3.5px, transparent 4px),
+  linear-gradient(rgba(255,255,255,.12), transparent 4px); background-size: 14px 5px, 100% 100%; background-repeat: repeat-x, no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(242,193,78,.07); }
+html[data-xmas] h2::before, html.pc[data-xmas] .vsec::before { content: "❄"; color: var(--gold); font-size: .8em; margin-right: 2px; }
+html[data-xmas] .btn:not(.ghost) { background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.16) 0 7px, transparent 7px 14px); }
+html[data-xmas] #tabs button.on .ic { outline-color: var(--gold); }
+/* Fiche « Joyeux Noël ! » proposée au lancement. */
+.xmas-offer { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 4px 8px 8px; }
+.xmas-offer .tree { font-size: 64px; line-height: 1; animation: xmas-bob 2.4s ease-in-out infinite; }
+.xmas-offer h3 { margin: 0 !important; font-size: 24px; color: var(--gold); }
+.xmas-offer p { margin: 0; max-width: 380px; }
+.xmas-offer .btn { width: 100%; max-width: 320px; }
+@keyframes xmas-bob { 50% { transform: translateY(-6px) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) { html[data-xmas] body::after, .xmas-offer .tree { animation: none; } }
+/* Réglages › « Édition limitée » : thèmes de saison, vignette Noël avec flocons. */
+.set-row.limited b { display: flex; align-items: center; gap: 8px; }
+.set-row.limited .tag { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 99px;
+  color: #1a1206; background: linear-gradient(90deg, #f2c14e, #ffe39a); }
+.themes .mini.xmas { background: radial-gradient(circle at 70% 25%, #fff 0 1.2px, transparent 1.8px), radial-gradient(circle at 85% 60%, #fff 0 1px, transparent 1.6px),
+  radial-gradient(circle at 45% 80%, #fff 0 1px, transparent 1.6px), linear-gradient(160deg, #123326, var(--b) 60%); }
+/* Listes déroulantes : le select a un fond transparent, Chromium ouvrait alors la liste en blanc avec le texte clair du thème. */
+select option, select optgroup { background-color: var(--bg); color: var(--text); }

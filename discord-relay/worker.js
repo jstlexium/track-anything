@@ -13,6 +13,10 @@
 // POST /ping  { id, v, p }   → présence anonyme (id = UUID tiré au hasard par l'app, v = version, p = pc/android/ios).
 //                              Ni IP, ni compte, ni pseudo gardés. Désactivable dans les Réglages de l'app.
 // GET  /stats?key=STATS_KEY  → utilisateurs actifs (maintenant, 24 h, 7 j, 30 j) par plateforme et version.
+//
+// POST /widget { code, data } → garde les données du widget iPhone (rang, RR, boutique du jour, thème ; jamais le pseudo).
+// GET  /widget?code=…         → les relit (widget de l'écran d'accueil, qui n'a pas accès aux fichiers de l'app).
+//                              code = 10 caractères tirés au hasard par l'app, recopiés dans le widget. Effacé après 30 jours.
 
 const API = 'https://discord.com/api/v10';
 const UA = 'DiscordBot (https://github.com/jstlexium/track-anything, 1.0)';
@@ -20,6 +24,7 @@ const UA = 'DiscordBot (https://github.com/jstlexium/track-anything, 1.0)';
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/widget') return env.PRESENCE.get(env.PRESENCE.idFromName('all')).fetch(request);
     if (url.pathname === '/stats' || url.pathname === '/ping') {
       // Toutes les présences dans un seul Durable Object (SQLite) : KV gratuit = 1 000 écritures / jour, trop peu.
       if (url.pathname === '/stats' && !(env.STATS_KEY && url.searchParams.get('key') === env.STATS_KEY)) return json({ error: 'clé' }, 403);
@@ -50,11 +55,29 @@ export class Presence {
   constructor(ctx) {
     this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, t INTEGER, v TEXT, p TEXT)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS widget (code TEXT PRIMARY KEY, t INTEGER, data TEXT)');
   }
 
   async fetch(request) {
     const now = Date.now();
-    if (new URL(request.url).pathname === '/ping') {
+    const url = new URL(request.url);
+    if (url.pathname === '/widget') {
+      let b = {};
+      if (request.method === 'POST') try { b = await request.json(); } catch { return json({ error: 'JSON invalide' }, 400); }
+      const code = String(b.code || url.searchParams.get('code') || '').toUpperCase().replace(/[\s-]/g, '');
+      if (!/^[A-HJ-NP-Z2-9]{10}$/.test(code)) return json({ error: 'code' }, 400);
+      if (request.method === 'POST') {
+        const data = String(b.data || '');
+        if (data.length > 32768) return json({ error: 'trop gros' }, 413);
+        try { JSON.parse(data); } catch { return json({ error: 'data' }, 400); }
+        this.sql.exec('DELETE FROM widget WHERE t < ?', now - 30 * 864e5);
+        this.sql.exec('INSERT OR REPLACE INTO widget VALUES (?, ?, ?)', code, now, data);
+        return json({ ok: true });
+      }
+      const row = this.sql.exec('SELECT data FROM widget WHERE code = ?', code).toArray()[0];
+      return row ? new Response(row.data, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }) : json({ error: 'inconnu' }, 404);
+    }
+    if (url.pathname === '/ping') {
       if (request.method !== 'POST') return json({ error: 'POST seulement' }, 405);
       let b;
       try { b = await request.json(); } catch { return json({ error: 'JSON invalide' }, 400); }
@@ -66,7 +89,8 @@ export class Presence {
       return json({ ok: true });
     }
     this.sql.exec('DELETE FROM seen WHERE t < ?', now - 30 * 864e5);
-    // L'app pingue toutes les 10 min : vu depuis moins de 15 min = app ouverte (ou dans la zone de notification).
+    // L'app pingue toutes les 10 min, fenêtre affichée seulement (après 4.1.2) : vu depuis moins de 15 min = app ouverte.
+    // 4.1.2 et avant : pinguent aussi cachées dans la zone de notification.
     const count = (ms) => this.sql.exec('SELECT COUNT(*) AS n FROM seen WHERE t >= ?', now - ms).one().n;
     const by = (col, ms) => Object.fromEntries(this.sql.exec(
       `SELECT ${col} AS k, COUNT(*) AS n FROM seen WHERE t >= ? GROUP BY ${col} ORDER BY n DESC`, now - ms).toArray().map((r) => [r.k, r.n]));

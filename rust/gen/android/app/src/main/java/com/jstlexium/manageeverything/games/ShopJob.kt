@@ -99,6 +99,10 @@ class ShopJob : JobService() {
             // Marché nocturne exclu : un favori qui y sort reste une surprise (révélé en retournant la carte dans l'app).
             val ends = System.currentTimeMillis() / 1000 + panel.optLong("SingleItemOffersRemainingDurationInSeconds")
             if (widget) try { RankWidget.shop(ctx, offers, ends * 1000) } catch (_: Exception) { }
+            // Rang + bilan du jour du widget, relus aussi toutes les heures.
+            if (widget) try {
+                RankWidget.rank(ctx, JSONObject(post("${w.optString("pd")}/mmr/v1/players/$puuid/competitiveupdates?startIndex=0&endIndex=20&queue=competitive", riot, null)))
+            } catch (_: Exception) { }
             val hits = offers.filter { favs.has(it.first) }
             if (hits.isEmpty()) return
 

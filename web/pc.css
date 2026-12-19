@@ -40,6 +40,9 @@ html.pc #pctitle { grid-column: 1 / -1; display: grid; grid-template-columns: 23
 #pctitle .logo span.tile { width: 22px; height: 22px; border-radius: 4px; display: grid; place-items: center;
   background: var(--asubtle); border: 1px solid var(--asoft); }
 #pctitle .logo img { width: 14px; height: 14px; }
+/* Logo fondu dans la barre (pas de cadre de carte ni de contour couleur, tous thèmes) : .tile PC lui donnait fond + bordure. */
+html.pc #pctitle .logo span.tile { background: none; border: 0; border-radius: 0; transform: none; }
+html.pc #pctitle .logo span.tile img { width: 20px; height: 20px; }
 #pctitle .mid { display: flex; justify-content: center; height: 100%; align-items: center; }
 #pctitle .discord { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; padding: 5px 12px; border-radius: 4px;
   background: #5865f2; color: #fff; font-size: 12px; font-weight: 600; }

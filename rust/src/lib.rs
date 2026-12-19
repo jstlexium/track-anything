@@ -213,6 +213,12 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
             }
             Ok(json!(true))
         }
+        // Ping de présence : fenêtre principale ou overlay à l'écran. Fermer (X) cache seulement la fenêtre,
+        // et WebView2 garde document.hidden à false : il faut demander à la fenêtre.
+        #[cfg(desktop)]
+        "shown" => Ok(json!(["main", "overlay"].iter().any(|l| app
+            .get_webview_window(l)
+            .is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false))))),
         // Numéro court comme le fichier VERSION et les tags (2.3.0 → v2.3) ; 2.3.1 reste tel quel.
         "version" => {
             let v = app.package_info().version.to_string();
@@ -306,7 +312,7 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
         }
         // Téléphone : ce qui touche le système (connexion, cookies, secrets, APK, vidéo, alertes) passe par le plugin Kotlin / Swift.
         #[cfg(mobile)]
-        a @ ("secretGet" | "secretSet" | "open" | "installedGames" | "video" | "watchShop" | "riotAuth" | "epicLogin" | "logout" | "riotCookies" | "installApk" | "legacyStorage" | "widget" | "widgetPin") => mobile::call(&app, a, &m).await,
+        a @ ("secretGet" | "secretSet" | "open" | "installedGames" | "video" | "watchShop" | "riotAuth" | "epicLogin" | "logout" | "riotCookies" | "installApk" | "legacyStorage" | "widget" | "widgetPin" | "launchTab") => mobile::call(&app, a, &m).await,
         _ => Err(format!("action inconnue : {action}")),
     }
 }

@@ -61,6 +61,12 @@ class RankWidget : AppWidgetProvider() {
             // Le JS renvoie sa dernière boutique avec chaque rang : ne pas écraser une boutique plus récente lue par ShopJob.
             val old = try { JSONObject(file(ctx).readText()) } catch (_: Exception) { JSONObject() }
             if (old.optLong("shopEnd") > w.optLong("shopEnd")) for (k in arrayOf("shop", "shopEnd", "vp")) w.put(k, old.opt(k))
+            // Icône du rang absente (rang lu par une ancienne version, Carrière pas rouverte) : retrouvée d'après le nom.
+            val rank = w.optString("rank")
+            if (w.optString("rankIcon").isEmpty() && rank.isNotEmpty()) {
+                val icon = if (old.optString("rank") == rank) old.optString("rankIcon") else ""
+                w.put("rankIcon", icon.ifEmpty { try { rankIcon(rank, w.optString("lang").ifEmpty { "fr-FR" }) } catch (_: Exception) { "" } })
+            }
             val urls = mutableListOf(w.optString("rankIcon"), w.optString("vp"))
             val shop = w.optJSONArray("shop")
             for (i in 0 until (shop?.length() ?: 0)) shop?.optJSONObject(i)?.let { urls += it.optString("image") }
@@ -70,6 +76,20 @@ class RankWidget : AppWidgetProvider() {
             dir(ctx).listFiles()?.forEach { if (it !in keep) it.delete() }
             file(ctx).writeText(data)
             refresh(ctx)
+        }
+
+        /** Grande icône du rang « Ascendant 2 » dans le dernier barème de valorant-api (nom comparé sans la casse). */
+        private fun rankIcon(name: String, lang: String): String {
+            for (l in listOf(lang, "en-US")) {
+                val sets = JSONObject(ShopJob.post("https://valorant-api.com/v1/competitivetiers?language=$l", emptyMap(), null)).optJSONArray("data") ?: continue
+                val tiers = sets.optJSONObject(sets.length() - 1)?.optJSONArray("tiers") ?: continue
+                for (i in 0 until tiers.length()) {
+                    val t = tiers.optJSONObject(i) ?: continue
+                    if (t.optString("tierName").equals(name, ignoreCase = true))
+                        return t.optString("largeIcon").takeIf { it.startsWith("http") } ?: t.optString("smallIcon")
+                }
+            }
+            return ""
         }
 
         fun placed(ctx: Context) =

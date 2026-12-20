@@ -501,11 +501,12 @@ html[data-xmas] body::after { height: 40px; margin-top: -8px; background-size: 9
 html[data-xmas]:not(.pc) #top { padding-top: calc(22px + var(--safe-top)); }
 html.pc[data-xmas] body::before, html.pc[data-xmas] body::after { left: 256px; top: 40px; }
 html.pc[data-xmas] body::after { top: 32px; }
-/* Chapeau de Père Noël sur le logo. */
+/* Chapeau de Père Noël sur la pointe du « A » du logo (≈ 48 % de large, 15 % de haut de l’image). */
 html[data-xmas] .brand, html[data-xmas] #pctitle .logo span.tile { position: relative; overflow: visible; }
-html[data-xmas] .brand::before, html[data-xmas] #pctitle .logo span.tile::before { content: ""; position: absolute; left: -5px; top: -9px;
-  width: 20px; height: 16px; transform: rotate(-18deg); pointer-events: none; background: no-repeat center / contain
+html[data-xmas] .brand::before, html[data-xmas] #pctitle .logo span.tile::before { content: ""; position: absolute; left: 8px; top: -6px;
+  width: 24px; height: 19px; transform: rotate(-14deg); pointer-events: none; background: no-repeat center / contain
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M4 25C8 9 20 2 33 8l2 10c-6-6-13-4-15 7z' fill='%23e23b45'/%3E%3Crect x='1' y='22' width='24' height='8' rx='4' fill='%23fff'/%3E%3Ccircle cx='35' cy='19' r='4.5' fill='%23fff'/%3E%3C/svg%3E"); }
+html.pc[data-xmas] #pctitle .logo span.tile::before { left: 6px; top: -4px; width: 15px; height: 12px; }
 /* Cartes : liseré de neige en haut ; titres avec un flocon doré ; boutons sucre d'orge. */
 html[data-xmas] .card { background-image: radial-gradient(circle at 7px -1px, rgba(255,255,255,.55) 0 3.5px, transparent 4px),
   linear-gradient(rgba(255,255,255,.12), transparent 4px); background-size: 14px 5px, 100% 100%; background-repeat: repeat-x, no-repeat;

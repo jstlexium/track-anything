@@ -130,6 +130,7 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
         main.post { Auth(riot = true, silent = silent, invoke).start() }
     }
     @Command fun epicLogin(invoke: Invoke) { main.post { Auth(riot = false, silent = false, invoke).start() } }
+    @Command fun steamLogin(invoke: Invoke) { main.post { Auth(riot = false, silent = false, invoke, steam = true).start() } }
     // shortcut: Android ne sait pas trier les cookies par site : efface tout sauf Riot (remis après) ; à affiner si gênant.
     @Command fun logout(invoke: Invoke) { main.post { setRiotCookies(riotCookies(), invoke) } }
     // Plusieurs comptes Riot : sans « set », les cookies Riot actuels ; avec, les remplace (null = aucun).
@@ -260,7 +261,7 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     // ---- Connexion sur les vraies pages de Riot / Epic (l'app ne voit jamais le mot de passe) ----
-    private inner class Auth(val riot: Boolean, val silent: Boolean, val invoke: Invoke) : WebViewClient() {
+    private inner class Auth(val riot: Boolean, val silent: Boolean, val invoke: Invoke, val steam: Boolean = false) : WebViewClient() {
         val view = WebView(activity)
         var dialog: Dialog? = null
         var done = false
@@ -282,7 +283,7 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
                 setOnCancelListener { finish(null, "cancel") }
                 show()
             }
-            view.loadUrl(if (riot) RIOT_URL else EPIC_URL)
+            view.loadUrl(if (riot) RIOT_URL else if (steam) STEAM_URL else EPIC_URL)
         }
 
         fun finish(value: Any?, error: String?) {
@@ -296,8 +297,14 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
             reply(invoke, value, error)
         }
 
-        /** Riot renvoie vers playvalorant.com/opt_in#access_token=…&id_token=… une fois connecté. */
+        /** Riot renvoie vers playvalorant.com/opt_in#access_token=…&id_token=… une fois connecté ;
+         *  Steam vers trackanything.invalid/steam?openid.claimed_id=…/openid/id/<SteamID64>. */
         fun inspect(url: String?): Boolean {
+            if (steam && url != null && url.startsWith("https://trackanything.invalid/steam")) {
+                val id = Uri.parse(url).getQueryParameter("openid.claimed_id")?.substringAfterLast('/').orEmpty()
+                if (id.isNotEmpty()) finish(id, null) else finish(null, "login")
+                return true
+            }
             if (!riot || url == null || !url.startsWith("https://playvalorant.com/opt_in")) return false
             val params = url.substringAfter('#', "").split('&').mapNotNull {
                 val kv = it.split('=', limit = 2)
@@ -333,5 +340,9 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
             "&client_id=play-valorant-web-prod&response_type=token%20id_token&nonce=1&scope=account%20openid"
         const val EPIC_URL = "https://www.epicgames.com/id/login?redirectUrl=" +
             "https%3A%2F%2Fwww.epicgames.com%2Fid%2Fapi%2Fredirect%3FclientId%3D3f69e56c7649492c8cc29f1af08a8a12%26responseType%3Dcode"
+        const val STEAM_URL = "https://steamcommunity.com/openid/login?openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0" +
+            "&openid.mode=checkid_setup&openid.return_to=https%3A%2F%2Ftrackanything.invalid%2Fsteam&openid.realm=https%3A%2F%2Ftrackanything.invalid" +
+            "&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select" +
+            "&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select"
     }
 }

@@ -15,6 +15,7 @@ const BUTTON: &str = "https://github.com/jstlexium/track-anything/releases/lates
 const GAMES: &[(&str, &str, &[&str], &str)] = &[
     ("valorant", "Valorant", &["VALORANT-Win64-Shipping.exe"], "valorant.png"),
     ("fortnite", "Fortnite", &["FortniteClient-Win64-Shipping.exe"], "fortnite.png"),
+    ("cs2", "Counter-Strike 2", &["cs2.exe"], "cs2.png"),
     ("apex", "Apex Legends", &["r5apex.exe", "r5apex_dx12.exe"], ""),
     ("rl", "Rocket League", &["RocketLeague.exe"], ""),
 ];

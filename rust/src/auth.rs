@@ -11,6 +11,10 @@ pub const RIOT_URL: &str = "https://auth.riotgames.com/authorize?redirect_uri=ht
 &client_id=play-valorant-web-prod&response_type=token%20id_token&nonce=1&scope=account%20openid";
 const EPIC_URL: &str = "https://www.epicgames.com/id/login?redirectUrl=\
 https%3A%2F%2Fwww.epicgames.com%2Fid%2Fapi%2Fredirect%3FclientId%3D3f69e56c7649492c8cc29f1af08a8a12%26responseType%3Dcode";
+// Steam : OpenID officiel (steamcommunity.com) ; il renvoie vers notre adresse avec openid.claimed_id = …/openid/id/<SteamID64>.
+const STEAM_URL: &str = "https://steamcommunity.com/openid/login?openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0&openid.mode=checkid_setup\
+&openid.return_to=https%3A%2F%2Ftrackanything.invalid%2Fsteam&openid.realm=https%3A%2F%2Ftrackanything.invalid\
+&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select";
 const RIOT_HOSTS: [&str; 2] = ["https://auth.riotgames.com", "https://authenticate.riotgames.com"];
 // Epic : la page de redirection affiche {"authorizationCode": …} ; ce script le renvoie vers une adresse que l'app intercepte.
 const EPIC_SCRIPT: &str = "if (location.pathname.includes('/id/api/redirect')) addEventListener('DOMContentLoaded', () => {
@@ -46,14 +50,17 @@ fn inspect(app: &AppHandle, u: &Url) -> bool {
         return true;
     }
     if u.host_str() == Some("trackanything.invalid") {
-        let code = u.query_pairs().find(|(k, _)| k == "code").map(|(_, v)| v.into_owned()).unwrap_or_default();
+        // Epic : ?code=… ; Steam : ?openid.claimed_id=https://steamcommunity.com/openid/id/<SteamID64>.
+        let p = |key: &str| u.query_pairs().find(|(k, _)| k == key).map(|(_, v)| v.into_owned());
+        let code = p("code").or_else(|| p("openid.claimed_id").and_then(|c| c.rsplit('/').next().map(str::to_owned))).unwrap_or_default();
         finish(app, if code.is_empty() { Err("login".into()) } else { Ok(json!(code)) });
         return true;
     }
     false
 }
 
-pub async fn login(app: &AppHandle, riot: bool, silent: bool) -> Done {
+/// kind : "riot", "epic" ou "steam".
+pub async fn login(app: &AppHandle, kind: &str, silent: bool) -> Done {
     let (tx, rx) = oneshot::channel();
     if let Some(old) = PENDING.lock().unwrap().replace(tx) {
         _ = old.send(Err("cancel".into()));
@@ -62,8 +69,8 @@ pub async fn login(app: &AppHandle, riot: bool, silent: bool) -> Done {
         _ = w.destroy();
     }
     let (a, b, c) = (app.clone(), app.clone(), app.clone());
-    let w = WebviewWindowBuilder::new(app, "auth", WebviewUrl::External(Url::parse(if riot { RIOT_URL } else { EPIC_URL }).unwrap()))
-        .title(if riot { "Connexion Riot" } else { "Connexion Epic Games" })
+    let w = WebviewWindowBuilder::new(app, "auth", WebviewUrl::External(Url::parse(match kind { "riot" => RIOT_URL, "steam" => STEAM_URL, _ => EPIC_URL }).unwrap()))
+        .title(match kind { "riot" => "Connexion Riot", "steam" => "Connexion Steam", _ => "Connexion Epic Games" })
         .inner_size(480.0, 720.0)
         .visible(!silent)
         .initialization_script(EPIC_SCRIPT)

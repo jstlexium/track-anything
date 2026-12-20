@@ -143,12 +143,14 @@ function analyzeMatch(root, me, c) {
     if (death && death.killer !== me && acc[death.killer]) duel(death.killer).deaths++;
     const my = stats.find((ps) => ps.subject === me) || {};
     const gun = c.weapon[((my.economy || {}).weapon || '').toLowerCase()];
+    const hit = (k) => (my.damage || []).reduce((s, d) => s + (d[k] || 0), 0);
+    const myShots = hit('headshots') + hit('bodyshots') + hit('legshots');
     rounds.push({
       number: n + 1, won, attacking, outcome: roundOutcome(r), ally, enemy,
       kills: mine.map((k) => ({ time: k.time, agent: agentOf(k.victim).name, icon: agentOf(k.victim).icon, player: nameOf[k.victim], weapon: k.weapon })),
       death: !death ? null : death.killer === me || !acc[death.killer] ? { time: death.time, agent: '', player: '', weapon: death.weapon }
         : { time: death.time, agent: agentOf(death.killer).name, icon: agentOf(death.killer).icon, player: nameOf[death.killer], weapon: death.weapon },
-      damage: myDamage, firstKill: first && first.killer === me, firstDeath: first && first.victim === me, kast: kast.has(me),
+      damage: myDamage, hs: myShots ? 100 * hit('headshots') / myShots : null, firstKill: first && first.killer === me, firstDeath: first && first.victim === me, kast: kast.has(me),
       clutch: myClutch ? `1v${myClutch.versus}` : null, clutchWon: !!myClutch && won,
       loadout: (my.economy || {}).loadoutValue || 0, weapon: gun ? gun.name : null, weaponIcon: gun ? gun.icon : null,
       allyBuy, enemyBuy: buy(enemyTeam), planted: planter === me, defused: r.bombDefuser === me,
@@ -412,6 +414,7 @@ function renderMatch(r) {
         h('div.rstats',
           h('span.rcol', h('b', x.kills.length), h('span.k', x.kills.length > 1 ? 'kills' : 'kill'), x.kills.map((k) => img(k.icon, 'vic'))),
           col('dmg', h('b', x.damage)),
+          x.hs != null ? col('HS', h('b', pct(x.hs))) : null,
           d ? h('span.rcol', h('span.k', 'tué par'), img(d.icon, 'vic.killer') || h('b.loss-t', 'Mort')) : h('b.win-t', 'Survie'),
           h('span.k', x.allyBuy),
           tags));

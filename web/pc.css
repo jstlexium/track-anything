@@ -166,6 +166,7 @@ html.pc #sheet { align-items: center; justify-content: center; background: rgba(
 html.pc .sheet-card { width: min(880px, 92vw); max-height: 86vh; border-radius: 12px; background: var(--pnl); border: 1px solid var(--border);
   box-shadow: 0 24px 64px rgba(0,0,0,.5); }
 html.pc .sheet-card.wide { width: min(1040px, 94vw); } /* fiche d'une partie Valorant : demandé un peu plus large */
+html.pc .sheet-card.wide .sheet-body { zoom: .9; } /* dézoomée (1.12 ailleurs) : du haut de la carte au bas du déroulé en une capture */
 
 /* Nouveautés (1er lancement d'une version) : comme ChangelogOverlay du C#. */
 #pcnews { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0,0,0,.75); }

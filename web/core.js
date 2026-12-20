@@ -517,7 +517,7 @@ async function start() {
   if (NATIVE) { ping(); setInterval(ping, 10 * 6e4); document.addEventListener('visibilitychange', ping); }
   if (window.PC) {
     call('presence.on', { on: PREFS.presence }).catch(() => {});
-    for (const g of ['valorant', 'fortnite']) {
+    for (const g of ['valorant', 'fortnite', 'cs2']) {
       let r = {};
       try { r = JSON.parse(localStorage.getItem('presence-' + g)) || {}; } catch { /* ancien format : texte seul, relu à la prochaine Carrière */ }
       presenceRank(g, r.text || '', r.icon || '');

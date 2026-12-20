@@ -10,6 +10,8 @@ pub mod auth;
 #[cfg(desktop)]
 pub mod binds;
 #[cfg(desktop)]
+pub mod cs2;
+#[cfg(desktop)]
 pub mod display;
 #[cfg(desktop)]
 pub mod fortnite;
@@ -289,9 +291,11 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
         #[cfg(desktop)]
         "watchShop" => shopwatch::save(&app, s(&m, "game") == Some("fortnite"), s(&m, "data").unwrap_or_default()),
         #[cfg(desktop)]
-        "riotAuth" => auth::login(&app, true, !m.get("interactive").and_then(Value::as_bool).unwrap_or(false)).await,
+        "riotAuth" => auth::login(&app, "riot", !m.get("interactive").and_then(Value::as_bool).unwrap_or(false)).await,
         #[cfg(desktop)]
-        "epicLogin" => auth::login(&app, false, false).await,
+        "epicLogin" => auth::login(&app, "epic", false).await,
+        #[cfg(desktop)]
+        "steamLogin" => auth::login(&app, "steam", false).await,
         #[cfg(desktop)]
         "logout" => auth::logout_epic(&app).await,
         #[cfg(desktop)]
@@ -306,7 +310,7 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
         }
         // Pages PC : tout ce qui touche Windows tourne hors du fil de l'interface.
         #[cfg(desktop)]
-        a if a.starts_with("net.") || a.starts_with("st.") || a.starts_with("disp.") || a.starts_with("wp.") || a.starts_with("opt.") || a.starts_with("apps.") || a.starts_with("snd.") || a.starts_with("prof.") || a.starts_with("fn.") || a.starts_with("gc.") || a == "settings" => {
+        a if a.starts_with("net.") || a.starts_with("st.") || a.starts_with("disp.") || a.starts_with("wp.") || a.starts_with("opt.") || a.starts_with("apps.") || a.starts_with("snd.") || a.starts_with("prof.") || a.starts_with("fn.") || a.starts_with("gc.") || a.starts_with("cs2.") || a == "settings" => {
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || pc(&app, &m)).await.map_err(|e| e.to_string())?
         }
@@ -315,7 +319,7 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
         "launchTab" => Ok(WIDGET_TAB.lock().map(|mut t| t.take()).unwrap_or_default().map_or(Value::Null, Value::from)),
         // Téléphone : ce qui touche le système (connexion, cookies, secrets, APK, vidéo, alertes) passe par le plugin Kotlin / Swift.
         #[cfg(mobile)]
-        a @ ("secretGet" | "secretSet" | "open" | "installedGames" | "video" | "watchShop" | "riotAuth" | "epicLogin" | "logout" | "riotCookies" | "installApk" | "legacyStorage" | "widget" | "widgetPin" | "launchTab") => mobile::call(&app, a, &m).await,
+        a @ ("secretGet" | "secretSet" | "open" | "installedGames" | "video" | "watchShop" | "riotAuth" | "epicLogin" | "steamLogin" | "logout" | "riotCookies" | "installApk" | "legacyStorage" | "widget" | "widgetPin" | "launchTab") => mobile::call(&app, a, &m).await,
         _ => Err(format!("action inconnue : {action}")),
     }
 }
@@ -333,6 +337,8 @@ fn pc(app: &AppHandle, m: &Value) -> Result<Value, String> {
     let id = s(m, "id").unwrap_or_default();
     match s(m, "action").unwrap_or_default() {
         "fn.replays" => Ok(fortnite::replays()),
+        "cs2.live" => Ok(cs2::live()),
+        "cs2.matches" => Ok(cs2::matches()),
         // Réglages en jeu : keys = [[section, clé]], set = [[section, clé, valeur]] (section vide pour Apex).
         "gc.find" => gamecfg::find(id, &strs(m, "keys").into_iter().map(|v| (v[0].clone(), v[1].clone())).collect::<Vec<_>>()),
         "gc.apply" => gamecfg::apply(id, &strs(m, "set").into_iter().filter(|v| v.len() == 3).map(|v| (v[0].clone(), v[1].clone(), v[2].clone())).collect::<Vec<_>>()),
@@ -509,6 +515,7 @@ pub fn run() {
             shopwatch::start(app.handle().clone());
             overlay::init(app.handle());
             presence::start();
+            cs2::start();
             Ok(())
         })
         // Fermer la fenêtre la range dans la zone de notification ; « Quitter » dans le menu de l'icône arrête l'app.

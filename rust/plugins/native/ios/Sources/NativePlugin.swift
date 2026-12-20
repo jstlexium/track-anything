@@ -77,6 +77,10 @@ class NativePlugin: Plugin {
         DispatchQueue.main.async { self.auth(.epic, interactive: true, self.reply(invoke)) }
     }
 
+    @objc public func steamLogin(_ invoke: Invoke) {
+        DispatchQueue.main.async { self.auth(.steam, interactive: true, self.reply(invoke)) }
+    }
+
     @MainActor private func auth(_ kind: AuthSession.Kind, interactive: Bool, _ reply: @escaping Reply) {
         guard let root = manager.viewController else { return reply(nil, "login") }
         let session = AuthSession(kind: kind, silent: !interactive)
@@ -87,7 +91,7 @@ class NativePlugin: Plugin {
         if interactive {
             let page = UIViewController()
             page.view = session.webView
-            page.title = kind == .riot ? "Riot Games" : "Epic Games"
+            page.title = kind == .riot ? "Riot Games" : kind == .steam ? "Steam" : "Epic Games"
             page.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { _ in
                 session.finish(nil, "cancel")
             })
@@ -219,12 +223,16 @@ final class LegacyReader: NSObject, WKNavigationDelegate {
 
 @MainActor
 final class AuthSession: NSObject, WKNavigationDelegate {
-    enum Kind { case riot, epic }
+    enum Kind { case riot, epic, steam }
 
     static let riotURL = "https://auth.riotgames.com/authorize?redirect_uri=https%3A%2F%2Fplayvalorant.com%2Fopt_in"
         + "&client_id=play-valorant-web-prod&response_type=token%20id_token&nonce=1&scope=account%20openid"
     static let epicURL = "https://www.epicgames.com/id/login?redirectUrl="
         + "https%3A%2F%2Fwww.epicgames.com%2Fid%2Fapi%2Fredirect%3FclientId%3D3f69e56c7649492c8cc29f1af08a8a12%26responseType%3Dcode"
+    static let steamURL = "https://steamcommunity.com/openid/login?openid.ns=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0"
+        + "&openid.mode=checkid_setup&openid.return_to=https%3A%2F%2Ftrackanything.invalid%2Fsteam&openid.realm=https%3A%2F%2Ftrackanything.invalid"
+        + "&openid.identity=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select"
+        + "&openid.claimed_id=http%3A%2F%2Fspecs.openid.net%2Fauth%2F2.0%2Fidentifier_select"
 
     let kind: Kind
     let silent: Bool
@@ -246,7 +254,7 @@ final class AuthSession: NSObject, WKNavigationDelegate {
     }
 
     func start() {
-        if let url = URL(string: kind == .riot ? AuthSession.riotURL : AuthSession.epicURL) {
+        if let url = URL(string: kind == .riot ? AuthSession.riotURL : kind == .steam ? AuthSession.steamURL : AuthSession.epicURL) {
             webView.load(URLRequest(url: url))
         }
     }
@@ -264,8 +272,15 @@ final class AuthSession: NSObject, WKNavigationDelegate {
         reply(value, error)
     }
 
-    /// Riot renvoie vers playvalorant.com/opt_in#access_token=…&id_token=… une fois connecté.
+    /// Riot renvoie vers playvalorant.com/opt_in#access_token=…&id_token=… une fois connecté ;
+    /// Steam vers trackanything.invalid/steam?openid.claimed_id=…/openid/id/<SteamID64>.
     private func inspect(_ url: URL?) -> Bool {
+        if kind == .steam, let url = url, url.absoluteString.hasPrefix("https://trackanything.invalid/steam") {
+            let claimed = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "openid.claimed_id" }?.value ?? ""
+            let id = claimed.split(separator: "/").last.map(String.init) ?? ""
+            if id.isEmpty { finish(nil, "login") } else { finish(id, nil) }
+            return true
+        }
         guard kind == .riot, let url = url, url.absoluteString.hasPrefix("https://playvalorant.com/opt_in") else { return false }
         var params: [String: String] = [:]
         for part in (url.fragment ?? "").split(separator: "&") {

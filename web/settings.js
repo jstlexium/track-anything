@@ -1,5 +1,5 @@
 'use strict';
-// Réglages de l'app : comptes connectés (Riot, Epic), langue (français / anglais) et thème (sombre / clair). Valeurs dans PREFS (core.js).
+// Réglages de l'app : comptes connectés (Riot, Epic, Steam), langue (français / anglais) et thème (sombre / clair). Valeurs dans PREFS (core.js).
 
 /** Bouton de compte : lance `fn`, puis ferme la fiche et redessine la page. */
 const accountAct = (fn) => async (e) => {
@@ -39,6 +39,7 @@ async function renderSettings() {
   const riot = await Riot.session().catch(() => null);
   const riotA = await Riot.accounts();
   const epicA = await epicAccounts().catch(() => ({ active: null, list: [] }));
+  const steamA = await steamAccounts();
   const accounts = {
     valorant: { title: 'Comptes Riot', addLabel: 'Ajouter un compte Riot', active: riotA.active,
       list: riotA.list.map((x) => ({ id: x.puuid, name: x.player, expired: x.puuid === riotA.active && !riot })),
@@ -46,6 +47,8 @@ async function renderSettings() {
     fortnite: { title: 'Comptes Epic Games', addLabel: 'Ajouter un compte Epic', active: epicA.active,
       list: epicA.list.map((x) => ({ id: x.accountId, name: x.name })),
       use: epicUse, add: epicConnect, remove: epicDisconnect },
+    cs2: { title: 'Comptes Steam', addLabel: 'Ajouter un compte Steam', active: steamA.active, list: steamA.list,
+      use: steamUse, add: steamConnect, remove: steamDisconnect },
   };
   // Un jeu = son compte + l'interrupteur qui l'affiche dans le menu.
   const gameRow = (g) => {

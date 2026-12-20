@@ -28,7 +28,7 @@ fn persona(users: &str, id: u64) -> Option<String> {
 }
 
 /// Jeu dans une des bibliothèques Steam.
-fn steam_game(dir: &str) -> Option<PathBuf> {
+pub(crate) fn steam_game(dir: &str) -> Option<PathBuf> {
     let libs = fs::read_to_string(steam().join(r"steamapps\libraryfolders.vdf")).unwrap_or_default();
     quoted(&libs, "path").into_iter().map(|l| l.join(r"steamapps\common").join(dir)).find(|d| d.is_dir())
 }

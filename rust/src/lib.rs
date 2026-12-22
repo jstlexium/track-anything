@@ -516,6 +516,7 @@ pub fn run() {
             overlay::init(app.handle());
             presence::start();
             cs2::start();
+            sound::start();
             Ok(())
         })
         // Fermer la fenêtre la range dans la zone de notification ; « Quitter » dans le menu de l'icône arrête l'app.

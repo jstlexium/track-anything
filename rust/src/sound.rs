@@ -3,6 +3,7 @@
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use windows::core::{Interface, GUID, HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
 use windows::Win32::Foundation::S_OK;
@@ -53,6 +54,8 @@ struct Audio {
     managers: HashMap<String, IAudioSessionManager2>,
     sessions: HashMap<String, Session>,
     master: Option<(String, IAudioEndpointVolume, IAudioMeterInformation)>,
+    /// Dernier son entendu par app (clé) : le mélangeur ne montre que les apps entendues récemment.
+    heard: HashMap<String, Instant>,
 }
 // Objets COM de l'appartement multithread : utilisables depuis n'importe quel fil, un à la fois (Mutex).
 unsafe impl Send for Audio {}
@@ -70,7 +73,7 @@ fn with<R>(f: impl FnOnce(&mut Audio) -> windows::core::Result<R>) -> Result<R, 
     let mut g = AUDIO.lock().unwrap();
     if g.is_none() {
         let enumerator = unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }.map_err(|e| e.message())?;
-        *g = Some(Audio { enumerator, managers: HashMap::new(), sessions: HashMap::new(), master: None });
+        *g = Some(Audio { enumerator, managers: HashMap::new(), sessions: HashMap::new(), master: None, heard: HashMap::new() });
     }
     f(g.as_mut().unwrap()).map_err(|e| e.message())
 }
@@ -160,9 +163,32 @@ fn refresh(a: &mut Audio) -> windows::core::Result<(Vec<(String, String)>, Optio
     Ok((outs, def))
 }
 
+/// Une app reste dans le mélangeur 3 min après son dernier son.
+const RECENT: Duration = Duration::from_secs(180);
+
+/// Note les apps qui font du son en ce moment.
+fn listen(a: &mut Audio) {
+    let now = Instant::now();
+    for s in a.sessions.values() {
+        if unsafe { s.meter.GetPeakValue() }.unwrap_or(0.0) > 0.001 {
+            a.heard.insert(s.key.clone(), now);
+        }
+    }
+    a.heard.retain(|_, t| now - *t < RECENT);
+}
+
+/// Écoute en fond (1 fois par seconde) : à l'ouverture de la page Son, les apps des dernières minutes sont déjà connues.
+pub fn start() {
+    std::thread::spawn(|| loop {
+        _ = with(|a| { refresh(a)?; listen(a); Ok(()) });
+        std::thread::sleep(Duration::from_secs(1));
+    });
+}
+
 pub fn state() -> Result<Value, String> {
     with(|a| {
         let (outs, def) = refresh(a)?;
+        listen(a);
         let master = a.master.as_ref().map(|(_, v, _)| unsafe { json!({ "volume": (v.GetMasterVolumeLevelScalar().unwrap_or(0.0) * 100.0).round(), "muted": v.GetMute().is_ok_and(|m| m.as_bool()) }) });
         // Lecture : la première session de chaque app fait foi.
         let mut apps: Vec<Value> = vec![];
@@ -172,8 +198,13 @@ pub fn state() -> Result<Value, String> {
                 continue;
             }
             unsafe {
-                apps.push(json!({ "key": s.key, "name": s.name, "exe": s.exe,
-                    "volume": (s.volume.GetMasterVolume().unwrap_or(0.0) * 100.0).round(), "muted": s.volume.GetMute().is_ok_and(|m| m.as_bool()) }));
+                let volume = (s.volume.GetMasterVolume().unwrap_or(0.0) * 100.0).round();
+                let muted = s.volume.GetMute().is_ok_and(|m| m.as_bool());
+                // Muette depuis 3 min : cachée. En sourdine ou à 0 : gardée, sinon impossible de la remonter.
+                if !a.heard.contains_key(&s.key) && !muted && volume > 0.0 {
+                    continue;
+                }
+                apps.push(json!({ "key": s.key, "name": s.name, "exe": s.exe, "volume": volume, "muted": muted }));
             }
         }
         Ok(json!({ "outputs": outs.iter().map(|(id, n)| json!({ "id": id, "name": n })).collect::<Vec<_>>(), "default": def, "master": master, "apps": apps }))
@@ -183,6 +214,7 @@ pub fn state() -> Result<Value, String> {
 /// Niveaux crête (0–1) : général et par app (le plus fort de ses sessions).
 pub fn peaks() -> Result<Value, String> {
     with(|a| {
+        listen(a);
         let master = a.master.as_ref().map(|(_, _, m)| unsafe { m.GetPeakValue().unwrap_or(0.0) }).unwrap_or(0.0);
         let mut apps: HashMap<&str, f32> = HashMap::new();
         for s in a.sessions.values() {

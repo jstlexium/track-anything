@@ -2,9 +2,22 @@
 // PC (app Rust) : page Son = port de Pages/SoundPage + SoundViewModel (sortie par défaut, volume général, mélangeur, vu-mètres).
 if (window.PC) (() => {
   const DECAY = 0.86; // retombée du vu-mètre par image (~30 i/s) : monte d'un coup, redescend en douceur
+  // Icônes dessinées ici (traits arrondis, couleur du thème) plutôt que des emojis.
+  const svg = (size, paths) => {
+    const t = document.createElement('template');
+    t.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+    return t.content.firstChild;
+  };
+  const SPEAKER = '<path d="M4 9.5h3l4.5-4v13L7 14.5H4z" fill="currentColor" fill-opacity=".18"/>';
+  const GLYPHS = {
+    master: SPEAKER + '<path d="M15 9a4 4 0 0 1 0 6M17.8 6.5a7.5 7.5 0 0 1 0 11"/>',
+    system: '<rect x="3" y="4" width="18" height="12.5" rx="2.5" fill="currentColor" fill-opacity=".12"/><path d="M9 20.5h6M12 16.5v4M7.5 10.2v.1M10.5 8.4v3.7M13.5 7.2v6.1M16.5 9.3v1.9"/>',
+    app: '<rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="currentColor" fill-opacity=".12"/><path d="M8 13.5v-3M11 16v-8M14 14.5v-5M17 12.6v-1.2"/>',
+  };
+  const MUTE = { on: SPEAKER + '<path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>', off: GLYPHS.master };
   const ICONS = new Map();
   const iconOf = (exe, glyph) => {
-    const box = h('div', { style: { width: '32px', height: '32px', display: 'grid', placeItems: 'center', fontSize: '20px' } }, glyph);
+    const box = h('div', { style: { width: '32px', height: '32px', display: 'grid', placeItems: 'center', color: 'var(--accent)' } }, svg(26, GLYPHS[glyph]));
     if (!exe) return box;
     if (!ICONS.has(exe)) ICONS.set(exe, call('apps.icon', { path: exe }).catch(() => null));
     ICONS.get(exe).then((u) => { if (u) box.replaceChildren(h('img', { src: u, alt: '', style: { width: '32px', height: '32px', objectFit: 'contain' } })); });
@@ -47,7 +60,7 @@ if (window.PC) (() => {
       return c;
     }
     function paint(c) {
-      c.mute.textContent = c.muted ? '🔇' : '🔊';
+      c.mute.replaceChildren(svg(16, c.muted ? MUTE.on : MUTE.off));
       c.el.style.opacity = c.muted ? 0.55 : 1;
     }
     function setValues(c, v) {
@@ -69,8 +82,8 @@ if (window.PC) (() => {
         shape = now;
         chans.clear();
         const list = [];
-        if (st.master) { const c = channel('master', tr('Général'), '', null); chans.set('master', c); list.push(c.el); }
-        for (const a of apps) { const c = channel(a.key, a.key === 'system' ? tr('Sons système') : a.name, a.key === 'system' ? '' : '🎵', a.exe); chans.set(a.key, c); list.push(c.el); }
+        if (st.master) { const c = channel('master', tr('Général'), 'master', null); chans.set('master', c); list.push(c.el); }
+        for (const a of apps) { const c = channel(a.key, a.key === 'system' ? tr('Sons système') : a.name, a.key === 'system' ? 'system' : 'app', a.exe); chans.set(a.key, c); list.push(c.el); }
         const empty = apps.length ? null : h('div', h('p.muted', 'Aucune application ne joue de son pour l\'instant.'), h('p.small.muted', 'Lance une vidéo ou de la musique : sa tranche apparaîtra ici.'));
         mixer.replaceChildren(...(horizontal ? [...list, empty] : [h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } }, ...list), empty]).filter(Boolean));
       }

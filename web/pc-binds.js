@@ -1,10 +1,24 @@
 'use strict';
 // PC (app Rust) : page « Touches et sensi » : garde les touches et la sensi de chaque jeu, et les remet sur un autre compte.
-// Valorant et Fortnite : réglages en ligne du compte connecté dans l'app. Les autres : fichiers du jeu (rust/src/binds.rs).
-// Sauvegardes dans keybinds.json : [{id, game, account, date, auto, data}] ; data = ce que read() a rendu, remis tel quel.
+// Valorant : réglages en ligne du compte ouvert dans le Riot Client. Fortnite : du compte connecté dans l'app. Les autres : fichiers du jeu (rust/src/binds.rs).
+// Sauvegardes dans keybinds.json : [{id, game, account, date, data}] ; data = ce que read() a rendu, remis tel quel.
 if (window.PC) (() => {
   const FILE = 'keybinds.json';
   const PREFS_API = 'https://player-preferences-euc1.pp.sgp.pvp.net/playerPref/v3/'; // même serveur pour toutes les régions
+  // Jeton du Riot Client obligatoire : celui de la page web Riot (compte gardé par cookies) est refusé en 403.
+  let riotHeaders = null;
+  async function riotAccount() {
+    const t = await riotClientToken();
+    const auth = { Authorization: 'Bearer ' + t.access_token };
+    const [ent, info, version] = await Promise.all([
+      getJson('https://entitlements.auth.riotgames.com/api/token/v1', { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: '{}' }),
+      getJson('https://auth.riotgames.com/userinfo', { headers: auth }),
+      vapi('/v1/version'),
+    ]);
+    riotHeaders = { ...auth, 'X-Riot-Entitlements-JWT': ent.entitlements_token, 'X-Riot-ClientPlatform': V.platform, 'X-Riot-ClientVersion': version.riotClientVersion };
+    const acct = info.acct || {};
+    return { id: info.sub, name: acct.game_name ? `${acct.game_name}#${acct.tag_line}` : '' };
+  }
   const fnUrl = (id) => `https://fngw-mcp-gc-livefn.ol.epicgames.com/fortnite/api/cloudstorage/user/${id}/ClientSettings.Sav`;
 
   async function fnHttp(opts) {
@@ -29,15 +43,15 @@ if (window.PC) (() => {
   });
   const LIST = [
     ['valorant', 'Valorant', online(
-      async () => { Riot.s = null; const s = await Riot.session(); return { id: s.puuid, name: s.player }; }, // relu : suit le compte du Riot Client
+      riotAccount, // relu à chaque action : suit le compte du Riot Client
       async () => {
-        const r = await Riot.req(PREFS_API + 'getPreference/Ares.PlayerSettings');
+        const r = await http(PREFS_API + 'getPreference/Ares.PlayerSettings', { headers: riotHeaders });
         return r.status === 404 ? null : parseOk(r).data || null;
       },
       async (data) => {
-        const r = await Riot.req(PREFS_API + 'savePreference', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'Ares.PlayerSettings', data }) });
+        const r = await http(PREFS_API + 'savePreference', { method: 'PUT', headers: { ...riotHeaders, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'Ares.PlayerSettings', data }) });
         if (r.status < 200 || r.status >= 300) throw new Error(`Riot a répondu ${r.status}.`);
-      }, 'login')],
+      })],
     ['fortnite', 'Fortnite', online(
       async () => { const s = await epicGetSession(); return { id: s.accountId, name: s.name }; },
       fnRead,
@@ -56,16 +70,26 @@ if (window.PC) (() => {
   let saves = null;
   async function load() {
     // Fichier illisible : erreur affichée, jamais remplacé par une liste vide.
-    if (!saves) { const f = await readFile(FILE); saves = f ? JSON.parse(f.text) : []; }
+    if (saves) return;
+    const f = await readFile(FILE);
+    saves = f ? JSON.parse(f.text) : [];
+    // Une seule sauvegarde par compte et par jeu : la plus récente (anciens fichiers en ont plusieurs).
+    const n = saves.length;
+    saves = saves.sort((a, b) => b.date - a.date).filter((s, i) => saves.findIndex((x) => x.game === s.game && x.account === s.account) === i);
+    if (saves.length !== n) await store();
   }
   const store = () => writeJson(FILE, saves);
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const who = (name) => name || tr('ce PC');
 
-  /** Garde les réglages actuels, sauf s'ils sont déjà dans la liste. Rend false si déjà gardés. */
-  async function keep(game, acc, data, auto) {
-    if (saves.some((s) => s.game === game && s.account === acc.name && same(s.data, data))) return false;
-    saves.unshift({ id: crypto.randomUUID(), game, account: acc.name, date: Date.now(), auto, data });
+  const owns = (acc, s) => s.account === acc.name || (acc.id && s.accountId === acc.id); // id : suit un compte renommé
+
+  /** Garde les réglages actuels à la place de l'ancienne sauvegarde du compte. Rend false si déjà gardés. */
+  async function keep(game, acc, data) {
+    const mine = (s) => s.game === game && owns(acc, s);
+    if (saves.some((s) => mine(s) && same(s.data, data))) return false;
+    saves = saves.filter((s) => !mine(s));
+    saves.unshift({ id: crypto.randomUUID(), game, account: acc.name, accountId: acc.id, date: Date.now(), data });
     await store();
     return true;
   }
@@ -77,6 +101,13 @@ if (window.PC) (() => {
     if (acc) try { cur = await api.read(); } catch { /* pas de marque */ }
     const mine = saves.filter((s) => s.game === id);
     if (!acc && !error && !mine.length) return box.remove(); // jeu absent de ce PC
+    // Le compte ouvert est toujours la première ligne, même sans sauvegarde (null).
+    const own = (acc && mine.find((s) => owns(acc, s))) || null;
+    const others = mine.filter((s) => s !== own);
+    const rows = acc ? [own, ...others] : mine;
+    // Touches à mettre sur le compte ouvert : la sauvegarde la plus récente d'un autre compte d'abord.
+    const from = own ? [...others, own] : others;
+    const pick = h('select', { 'aria-label': tr('Touches de') }, from.map((s) => h('option', { value: s.id }, who(s.account))));
     const status = h('p.small', { role: 'status', style: { color: 'var(--accent)', minHeight: '18px' } });
     const btns = [];
     const btn = (cls, label, fn) => {
@@ -100,7 +131,7 @@ if (window.PC) (() => {
       await check();
       const data = await api.read();
       if (!data) return 'Ce compte n\'a pas encore de réglages : lance le jeu une fois.';
-      return await keep(id, acc, data, false) ? 'Touches et sensi sauvegardées.' : 'Déjà sauvegardées : rien n\'a changé.';
+      return await keep(id, acc, data) ? 'Touches et sensi sauvegardées.' : 'Déjà sauvegardées : rien n\'a changé.';
     };
     const put = async (s) => {
       if (await api.running(id)) throw new Error('Ferme le jeu d\'abord : il réécrit ses réglages en quittant.');
@@ -112,30 +143,31 @@ if (window.PC) (() => {
     box.replaceChildren(...[
       h('div.row', h('div.grow', h('div.cap', name), h('div.small.muted', error && !login ? error
         : login ? 'Connecte ton compte pour sauvegarder tes touches.'
-          : acc ? (acc.name ? `${tr('Compte ouvert :')} ${acc.name}` : 'Réglages communs à tous les comptes de ce PC') : 'Jeu introuvable sur ce PC.')),
-        api.login ? h('button.btn.ghost.small', { onclick: () => go('settings') }, login ? 'Se connecter' : 'Changer de compte') : null,
-        acc ? btn('', 'Sauvegarder', save) : null),
-      mine.length ? h('table.gc-table', mine.map((s) => h('tr',
-        h('td', h('b', who(s.account)),
-          h('div.small.muted', s.auto ? 'Copie auto avant remplacement' : 'Sauvegarde', ' · ', fmtDate(s.date))),
-        h('td', cur === undefined ? null : same(cur, s.data)
+          : acc ? (acc.name ? null : 'Réglages communs à tous les comptes de ce PC') : 'Jeu introuvable sur ce PC.')),
+        api.login ? h('button.btn.ghost.small', { onclick: () => go('settings') }, login ? 'Se connecter' : 'Changer de compte') : null),
+      rows.length ? h('table.gc-table', rows.map((s) => h('tr',
+        h('td', h('b', who(s === own ? acc.name : s.account)),
+          s === own ? h('div.small', { style: { color: 'var(--accent)' } }, 'Compte ouvert') : null,
+          s ? h('div.small.muted', 'Sauvegarde', ' · ', fmtDate(s.date)) : null),
+        h('td', !s ? h('span.muted', 'Pas encore sauvegardé') : cur === undefined ? null : same(cur, s.data)
           ? h('span', { style: { color: 'var(--accent)' } }, '✓ ', 'En place')
           : h('span.muted', 'Différent des réglages actuels')),
         h('td', h('div.row', { style: { justifyContent: 'flex-end' } },
-          acc ? btn(same(cur, s.data) ? '.ghost' : '', 'Appliquer', () => put(s)) : null,
-          btn('.ghost', 'Supprimer', async () => {
+          acc && s === own && from.length ? [h('span.small.muted', 'Touches de'), pick, btn('', 'Appliquer', () => put(from.find((x) => x.id === pick.value)))] : null,
+          acc && s === own ? btn(from.length ? '.ghost' : '', 'Sauvegarder', save) : null,
+          s ? btn('.ghost', 'Supprimer', async () => {
             if (!confirm(tr('Supprimer cette sauvegarde ?'))) return null;
             saves = saves.filter((x) => x !== s);
             await store();
             return null;
-          })))))) : null,
+          }) : null))))) : null,
       status].filter(Boolean));
   }
 
   async function render() {
     await load();
     return [
-      h('p.muted', '« Sauvegarder » garde les réglages du compte ouvert. « Appliquer » met une sauvegarde sur le compte ouvert, quel qu\'il soit. Ferme le jeu avant.'),
+      h('p.muted', '« Appliquer » : met sur le compte ouvert les touches et la sensi du compte choisi dans la liste. Ferme le jeu avant. « Sauvegarder » : garde celles du compte ouvert (une sauvegarde par compte, remplacée à chaque fois).'),
       h('div.gc', LIST.map(([id, name, api]) => {
         const box = h('div.pc-card', h('div.cap', name), spinner());
         card(id, name, api, box);

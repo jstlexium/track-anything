@@ -46,9 +46,9 @@ const EN = {
   // Touches et sensi (pc-binds.js)
   'Touches et sensi': 'Keys and sensitivity', 'Touches': 'Keys', 'Garde tes touches et ta sensi, et remets-les sur n\'importe quel compte': 'Keep your keys and sensitivity, and put them on any account',
   'Sauvegarder tes touches et les remettre sur n\'importe quel compte': 'Save your keys and put them on any account',
-  '« Sauvegarder » garde les réglages du compte ouvert. « Appliquer » met une sauvegarde sur le compte ouvert, quel qu\'il soit. Ferme le jeu avant. Les réglages remplacés sont gardés dans la liste.': '“Save” keeps the open account\'s settings. “Apply” puts a save on the open account, whichever it is. Close the game first. Replaced settings are kept in the list.',
-  'Appliquer': 'Apply', 'En place': 'In use', 'Différent des réglages actuels': 'Different from current settings', 'Sauvegarde': 'Save', 'Copie auto avant remplacement': 'Auto copy before replacing',
-  'Compte ouvert :': 'Open account:', 'Réglages communs à tous les comptes de ce PC': 'Settings shared by every account on this PC', 'Jeu introuvable sur ce PC.': 'Game not found on this PC.',
+  '« Appliquer » : met sur le compte ouvert les touches et la sensi du compte choisi dans la liste. Ferme le jeu avant. « Sauvegarder » : garde celles du compte ouvert (une sauvegarde par compte, remplacée à chaque fois).': '“Apply”: puts the keybinds and sensitivity of the account picked in the list on the open account. Close the game first. “Save”: keeps the open account\'s own (one save per account, replaced each time).',
+  'Appliquer': 'Apply', 'En place': 'In use', 'Différent des réglages actuels': 'Different from current settings', 'Sauvegarde': 'Save',
+  'Pas encore sauvegardé': 'Not saved yet', 'Touches de': 'Keybinds from', 'Réglages communs à tous les comptes de ce PC': 'Settings shared by every account on this PC', 'Jeu introuvable sur ce PC.': 'Game not found on this PC.',
   'Connecte ton compte pour sauvegarder tes touches.': 'Connect your account to save your keys.', 'Changer de compte': 'Switch account', 'Sauvegarder': 'Save', 'ce PC': 'this PC',
   'Supprimer cette sauvegarde ?': 'Delete this save?',
   'Touches et sensi sauvegardées.': 'Keys and sensitivity saved.', 'Déjà sauvegardées : rien n\'a changé.': 'Already saved: nothing changed.',  'Ce compte n\'a pas encore de réglages : lance le jeu une fois.': 'This account has no settings yet: start the game once.', 'C\'est fait : lance le jeu.': 'Done: start the game.',

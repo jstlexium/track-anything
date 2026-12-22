@@ -110,12 +110,15 @@ const Riot = {
     const acc = a.list.find((x) => x.puuid === puuid);
     if (!acc) return this.session();
     this.s = null;
-    // Compte Riot Client : lu dans le client s'il y est ouvert ; sinon page Riot une fois, ses cookies le passent en bascule 1 clic.
-    if (acc.client && window.PC && !acc.cookies) {
+    // Compte Riot Client : lu dans le client s'il y est ouvert ; sinon ses cookies, sinon page Riot (ses cookies le passent en bascule 1 clic).
+    if (acc.client && window.PC) {
       const t = await riotClientToken(puuid).catch(() => null);
       if (t) return this.session(false, t);
-      await call('riotCookies', { set: null });
-      return this.session(true);
+      await call('riotCookies', { set: acc.cookies || null });
+      if (!acc.cookies) return this.session(true);
+      // Jeton des cookies passé à session() : sans lui, elle relit le compte ouvert dans le Riot Client (un autre) et y reste.
+      return call('riotAuth', { interactive: false }).then((c) => this.session(false, c))
+        .catch((e) => { if (e.message === 'login') return this.session(true); throw e; });
     }
     await call('riotCookies', { set: acc.cookies || null });
     a.active = puuid;
@@ -446,7 +449,11 @@ function nightCard(key, tile, tracked) {
   const card = h('div.night' + (tracked ? '.tracked' : ''), { style: { '--tc': tile.style.getPropertyValue('--tc') || '#8b7cf6' } }, tile);
   card.append(h('button.night-back', {
     onclick: () => {
-      try { localStorage.setItem('val-night', JSON.stringify([...seen.slice(-50), key])); } catch { /* sans stockage */ }
+      // Relue au clic : la liste lue à la création ne contient pas les cartes retournées depuis (sinon seule la dernière restait).
+      try {
+        const now = JSON.parse(localStorage.getItem('val-night')) || [];
+        if (!now.includes(key)) localStorage.setItem('val-night', JSON.stringify([...now.slice(-50), key]));
+      } catch { /* sans stockage */ }
       card.classList.add('open');
     },
   }, img('icons/valorant.png'), h('div.t', 'Marché nocturne'), h('div.small', window.PC ? 'Clique pour révéler' : 'Toucher pour révéler')), h('div.night-flash'));

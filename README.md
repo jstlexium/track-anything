@@ -4,7 +4,7 @@
 
 # Track Anything
 
-**Trackers Valorant et Fortnite + tous les réglages de ton PC Windows, dans une seule app.**
+**Trackers Valorant, Fortnite et Counter-Strike 2 + tous les réglages de ton PC Windows, dans une seule app.**
 Sur PC, Android et iPhone.
 
 [![Release](https://img.shields.io/github/v/release/jstlexium/track-anything?label=t%C3%A9l%C3%A9charger)](https://github.com/jstlexium/track-anything/releases/latest)
@@ -21,7 +21,7 @@ Sur PC, Android et iPhone.
 | 🖥️ Windows | 🤖 Android | 📱 iPhone |
 |:---:|:---:|:---:|
 | [**TrackAnything-Setup.exe**](https://github.com/jstlexium/track-anything/releases/latest/download/TrackAnything-Setup.exe) | [**TrackAnything.apk**](https://github.com/jstlexium/track-anything/releases?q=Android&expanded=true) | [**TrackAnything.ipa**](https://github.com/jstlexium/track-anything/releases?q=iPhone&expanded=true) |
-| App complète | Valorant + Fortnite | Valorant + Fortnite |
+| App complète | Valorant, Fortnite et CS2 | Valorant, Fortnite et CS2 |
 
 </div>
 
@@ -38,6 +38,7 @@ Sur PC, Android et iPhone.
 | **Optimisation** | Profils Performance et Réseau en un clic, sauvegarde et restauration de tes réglages, compteur de FPS. |
 | **Valorant** | Boutique du jour, marché nocturne, packs, casier, carrière (rang, stats par acte, maîtrise des agents), historique des parties avec fiche détaillée, Tracker Live de la partie en cours, plusieurs comptes. |
 | **Fortnite** | Boutique du jour, V-Bucks, rangs, Sauver le monde, dernières parties lues dans les replays. |
+| **Counter-Strike 2** | Rang Premier et sa courbe, bilan du jour, dernières parties, recherche d'un joueur par son profil Steam, conversion de sensibilité vers tes autres jeux. À activer dans Réglages, avec ton compte Steam. |
 
 Et partout :
 - **Overlay en jeu** : <kbd>Alt</kbd>+<kbd>T</kbd> affiche le Tracker Live Valorant par-dessus ton jeu (Valorant en « Plein écran fenêtré »).
@@ -48,7 +49,7 @@ Et partout :
 
 <p align="center"><img src="docs/mobile.png" alt="Track Anything sur téléphone : boutique Valorant, carrière, boutique Fortnite, réglages" width="860"></p>
 
-Boutiques, casier, carrière et Tracker de Valorant et Fortnite et alertes de skins.
+Boutiques, casier, carrière et Tracker de Valorant et Fortnite, carrière Counter-Strike 2 et alertes de skins.
 
 ## Installation
 
@@ -66,14 +67,14 @@ Boutiques, casier, carrière et Tracker de Valorant et Fortnite et alertes de sk
 
 ## iPhone
 
-Version iPhone : Valorant et Fortnite (pas les réglages du PC).
+Version iPhone : Valorant, Fortnite et Counter-Strike 2 (pas les réglages du PC).
 
 1. Ouvrir les [releases iPhone](https://github.com/jstlexium/track-anything/releases?q=iPhone&expanded=true) et télécharger `TrackAnything.ipa` dans la release.
 2. L'ouvrir sur l'iPhone avec ton app d'installation d'IPA. Pas besoin de PC.
 
 ## Android
 
-Même version que l'iPhone : Valorant et Fortnite.
+Mêmes jeux que sur iPhone : Valorant, Fortnite et Counter-Strike 2.
 
 1. Ouvrir les [releases Android](https://github.com/jstlexium/track-anything/releases?q=Android&expanded=true) et télécharger `TrackAnything.apk` dans la release.
 2. L'ouvrir sur le téléphone (autoriser « Installer des apps inconnues » la première fois). Pas besoin de PC.
@@ -120,6 +121,11 @@ Tout reste sur ton PC, dans `%LOCALAPPDATA%\ManageEverything` : réglages, profi
 Track Anything est un projet personnel non officiel. Il n'est ni affilié, ni approuvé, ni soutenu par Riot Games, Epic Games, Valve, Wallpaper Engine ou Ookla. Tous les noms et marques appartiennent à leurs propriétaires.
 
 Certaines fonctions Valorant et Fortnite utilisent des API non officielles qui peuvent changer ou cesser de marcher à tout moment. Leur usage peut aller à l'encontre des conditions d'utilisation de ces services : **utilise-les à tes risques**.
+
+## Nos autres projets
+
+- [Gamarium](https://github.com/jstlexium/gamarium) : tous tes jeux PC dans un seul launcher.
+- [Project Lab](https://github.com/jstlexium/project-lab) : le hub qui installe et met à jour nos applications PC.
 
 ## Contribuer
 

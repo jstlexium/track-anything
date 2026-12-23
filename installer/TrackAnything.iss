@@ -15,7 +15,7 @@ AppId={{6E3B1C52-9A47-4D0B-B8F1-2C7E5D9A4F13}
 AppName=Track Anything
 AppVersion={#AppVersion}
 AppVerName=Track Anything {#AppVersion}
-AppPublisher=Tino
+AppPublisher=jstlexium
 VersionInfoVersion={#AppVersion}
 ; Installation pour l'utilisateur courant, sans droits administrateur.
 PrivilegesRequired=lowest

@@ -103,15 +103,16 @@ function fnToggle(f) {
   syncFnWatch();
   return i < 0;
 }
-/** Android, app fermée : ShopJob.kt relit la boutique toutes les heures → notification (+ MP Discord si lié). */
+/** Boutique relue toutes les heures (Android, app fermée : ShopJob.kt ; PC, app lancée : shopwatch.rs) → notification (+ MP Discord si lié). */
 async function syncFnWatch() {
-  if (!window.android) return;
+  if (!(window.android || window.PC)) return;
   const favorites = {};
   for (const f of fnWish()) favorites[f.id.toLowerCase()] = f.name; // ShopJob compare en minuscules
   const d = discordLink();
   const data = { favorites, discordId: d.id || '', discordToken: d.token || '', relay: RELAY };
   try { await call('watchShop', { game: 'fortnite', data: JSON.stringify(data) }); } catch { /* ancienne app */ }
 }
+if (window.PC) syncFnWatch(); // favoris choisis avant que le PC les surveille
 
 /** Recherche dans tous les cosmétiques (vide = favoris actuels) ; étoile = favori. */
 function fnTrackSheet() {

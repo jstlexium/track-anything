@@ -510,14 +510,14 @@ try {
 const wishlist = () => idSet(WISH);
 const toggleWish = (id) => { const on = toggleId(WISH, id); syncWatch(); return on; };
 
-// ---- Android, app fermée : le téléphone vérifie la boutique toutes les heures (ShopJob.kt) → notification + MP Discord ----
+// ---- Boutique vérifiée toutes les heures (Android, app fermée : ShopJob.kt ; PC, app lancée : shopwatch.rs) → notification + MP Discord ----
 // Relais Discord (dossier discord-relay du dépôt) : le token du bot y reste.
 // shortcut: URL fixe du Worker, à changer ici (et dans DiscordAlerts.cs) si le relais est redéployé ailleurs.
 const RELAY = 'https://manage-everything-discord.manageeverything.workers.dev';
 const discordLink = () => { try { return JSON.parse(localStorage.getItem('discord')) || {}; } catch { return {}; } };
 /** Envoie au natif le compte ouvert, ses favoris (par niveau de skin : ce que Riot vend) et la liaison Discord. */
 async function syncWatch() {
-  if (!window.android || !Riot.s) return;
+  if (!(window.android || window.PC) || !Riot.s) return;
   try {
     const s = Riot.s;
     const cat = await vCatalog();

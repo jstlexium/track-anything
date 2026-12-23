@@ -181,7 +181,7 @@ function discordSheet() {
         h('div.row', id, h('button.btn.small.ghost', { onclick: run(async () => {
           await relay('/link', { discordId: id.value.trim() });
           localStorage.setItem('discord', JSON.stringify({ id: id.value.trim() }));
-          alert(tr('Code envoyé en MP par le bot Track Anything : tape-le ci-dessous.'));
+          alert(tr('Code envoyé en MP par le bot Project Lab : tape-le ci-dessous.'));
         }) }, 'Recevoir le code'))),
       h('li', h('b', 'Tape le code reçu en MP'),
         h('div.row', code, h('button.btn.small', { onclick: run(async () => {

@@ -21,22 +21,29 @@ fn read(app: &AppHandle, name: &str) -> Value {
     path(app, name).and_then(|p| fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null)
 }
 
+/// Favoris, compte ou liaison Discord changés : vérifier sans attendre l'heure suivante.
+static CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
 /// Garde ce que le JS demande de surveiller.
 pub fn save(app: &AppHandle, fortnite: bool, data: &str) -> Result<Value, String> {
     serde_json::from_str::<Value>(data).map_err(|e| e.to_string())?;
     let p = path(app, if fortnite { "fortnite-watch.json" } else { "shop-watch.json" }).ok_or("dossier de l'app introuvable")?;
+    if fs::read_to_string(&p).is_ok_and(|old| old == data) {
+        return Ok(json!(true));
+    }
     fs::write(p, data).map_err(|e| e.to_string())?;
+    CHANGED.notify_one();
     Ok(json!(true))
 }
 
-/// Première vérification une minute après le lancement, puis toutes les heures.
+/// Vérification une minute après le lancement ou un changement (plusieurs clics = une seule), puis toutes les heures.
 pub fn start(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_secs(60)).await;
         loop {
+            tokio::time::sleep(Duration::from_secs(60)).await;
             _ = fortnite(&app).await;
             _ = valorant(&app).await;
-            tokio::time::sleep(Duration::from_secs(3600)).await;
+            _ = tokio::time::timeout(Duration::from_secs(3600), CHANGED.notified()).await;
         }
     });
 }
@@ -131,28 +138,43 @@ async fn fortnite(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Boutique Valorant du compte ouvert : jeton obtenu sans page (/authorize avec les cookies Riot de la fenêtre).
-async fn valorant(app: &AppHandle) -> Result<(), String> {
-    let w = read(app, "shop-watch.json");
-    let Some(favs) = w["favorites"].as_object().filter(|f| !f.is_empty()) else { return Ok(()) };
-    let view = app.get_webview_window("main").ok_or("fenêtre absente")?;
-    let cookies: Vec<String> = view
+/// Jeton obtenu sans page : /authorize avec les cookies Riot de la fenêtre.
+async fn cookie_token(app: &AppHandle, c: &reqwest::Client) -> Option<String> {
+    let cookies: Vec<String> = app
+        .get_webview_window("main")?
         .cookies_for_url(Url::parse("https://auth.riotgames.com").unwrap())
-        .map_err(|e| e.to_string())?
+        .ok()?
         .iter()
         .map(|c| format!("{}={}", c.name(), c.value()))
         .collect();
     if cookies.is_empty() {
-        return Ok(());
+        return None;
     }
+    let auth = c.get(crate::auth::RIOT_URL).header("Cookie", cookies.join("; ")).send().await.ok()?;
+    let location = auth.headers().get("location")?.to_str().ok()?;
+    location.split(['#', '&']).find_map(|p| p.strip_prefix("access_token=")).map(str::to_owned)
+}
+
+/// Jeton du compte ouvert dans le Riot Client : un compte ajouté par là n'a pas de cookies dans la fenêtre.
+async fn client_token() -> Option<String> {
+    let t = crate::riot_local(&json!({ "path": "/entitlements/v1/token" })).await.ok()?;
+    t["accessToken"].as_str().map(str::to_owned)
+}
+
+/// Boutique Valorant du compte surveillé.
+async fn valorant(app: &AppHandle) -> Result<(), String> {
+    let w = read(app, "shop-watch.json");
+    let Some(favs) = w["favorites"].as_object().filter(|f| !f.is_empty()) else { return Ok(()) };
     let c = client()?;
-    let auth = c.get(crate::auth::RIOT_URL).header("Cookie", cookies.join("; ")).send().await.map_err(|e| e.to_string())?;
-    let location = auth.headers().get("location").and_then(|v| v.to_str().ok()).unwrap_or_default().to_owned();
-    let Some(access) = location.split(['#', '&']).find_map(|p| p.strip_prefix("access_token=")) else { return Ok(()) };
-    let puuid = jwt_sub(access).unwrap_or_default();
-    if puuid != w["puuid"].as_str().unwrap_or_default() {
-        return Ok(()); // autre compte ouvert depuis : sa région n'est pas connue ici
-    }
+    let puuid = w["puuid"].as_str().unwrap_or_default();
+    let ours = |t: &String| jwt_sub(t).as_deref() == Some(puuid);
+    let access = match cookie_token(app, &c).await.filter(ours) {
+        Some(t) => t,
+        None => match client_token().await.filter(ours) {
+            Some(t) => t,
+            None => return Ok(()), // déconnecté, ou autre compte ouvert depuis : sa région n'est pas connue ici
+        },
+    };
 
     let bearer = format!("Bearer {access}");
     let ent = send(&c, "https://entitlements.auth.riotgames.com/api/token/v1", &[("Authorization", &bearer)], Some("{}".into())).await?;

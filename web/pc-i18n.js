@@ -730,7 +730,7 @@ if (window.PC) for (const [fr, en] of Object.entries({
   // Coquille PC façon ancienne app (pc-shell.js) et onglets PC des jeux.
   "Ajouter un jeu": "Add a game",
   "Choisis les jeux du menu dans les Paramètres": "Pick the menu's games in Settings",
-  "Rejoindre le serveur Discord Track Anything": "Join the Track Anything Discord server",
+  "Rejoindre le serveur Discord Project Lab": "Join the Project Lab Discord server",
   "Réduire": "Minimize",
   "Fermer": "Close",
   "NOUVELLE MISE À JOUR": "NEW UPDATE",

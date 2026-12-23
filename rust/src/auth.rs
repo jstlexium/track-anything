@@ -23,6 +23,8 @@ const EPIC_SCRIPT: &str = "if (location.pathname.includes('/id/api/redirect')) a
 
 type Done = Result<Value, String>;
 static PENDING: Mutex<Option<oneshot::Sender<Done>>> = Mutex::new(None);
+// Une seule ouverture à la fois : deux connexions simultanées créeraient deux fenêtres "auth".
+static OPENING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn finish(app: &AppHandle, r: Done) {
     if let Some(tx) = PENDING.lock().unwrap().take() {
@@ -61,13 +63,17 @@ fn inspect(app: &AppHandle, u: &Url) -> bool {
 
 /// kind : "riot", "epic" ou "steam".
 pub async fn login(app: &AppHandle, kind: &str, silent: bool) -> Done {
+    let opening = OPENING.lock().await;
+    finish(app, Err("cancel".into()));
+    // destroy() est asynchrone : le nom "auth" n'est libre qu'une fois la fenêtre vraiment détruite (5 s au plus).
+    for _ in 0..250 {
+        if app.get_webview_window("auth").is_none() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
     let (tx, rx) = oneshot::channel();
-    if let Some(old) = PENDING.lock().unwrap().replace(tx) {
-        _ = old.send(Err("cancel".into()));
-    }
-    if let Some(w) = app.get_webview_window("auth") {
-        _ = w.destroy();
-    }
+    *PENDING.lock().unwrap() = Some(tx);
     let (a, b, c) = (app.clone(), app.clone(), app.clone());
     let w = WebviewWindowBuilder::new(app, "auth", WebviewUrl::External(Url::parse(match kind { "riot" => RIOT_URL, "steam" => STEAM_URL, _ => EPIC_URL }).unwrap()))
         .title(match kind { "riot" => "Connexion Riot", "steam" => "Connexion Steam", _ => "Connexion Epic Games" })
@@ -86,8 +92,10 @@ pub async fn login(app: &AppHandle, kind: &str, silent: bool) -> Done {
         })
         .build()
         .map_err(|e| e.to_string())?;
+    drop(opening);
+    // Pas Destroyed : il arrive en retard et annulerait la connexion suivante.
     w.on_window_event(move |e| {
-        if matches!(e, tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed) {
+        if matches!(e, tauri::WindowEvent::CloseRequested { .. }) {
             finish(&c, Err("cancel".into()));
         }
     });

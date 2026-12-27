@@ -124,6 +124,11 @@ pub fn apply(id: &str, set: &[(String, String, String)]) -> Result<Value, String
         fs::create_dir_all(bak.parent().unwrap()).map_err(|e| e.to_string())?;
         fs::copy(&path, &bak).map_err(|e| e.to_string())?;
     }
+    // Apex, tout à vide = réglages de base : le jeu recrée son fichier vidéo quand il manque.
+    if fmt == "kv" && set.iter().all(|s| s.2.is_empty()) {
+        fs::remove_file(&path).map_err(|e| format!("{e} (fichier en lecture seule ?)"))?;
+        return Ok(json!(set.len()));
+    }
     for (sec, k, v) in set {
         text = if v.is_empty() { del(&text, sec, k) } else { put(&text, fmt, sec, k, v) };
     }
@@ -236,6 +241,21 @@ mod tests {
         assert_eq!(get(&p, "ini", s, k).as_deref(), Some("0"));
         assert_eq!(del(&p, s, k), t);
         assert_eq!(del(t, s, k), t);
+    }
+
+    // Réglages de base d'Apex : fichier supprimé, copie d'origine gardée.
+    #[test]
+    fn apex_reset() {
+        let tmp = std::env::temp_dir().join("ta-gamecfg-apex");
+        std::env::set_var("USERPROFILE", &tmp);
+        std::env::set_var("LOCALAPPDATA", &tmp);
+        let p = locate("apex").unwrap_or_else(|| tmp.join(r"Saved Games\Respawn\Apex\local\videoconfig.txt"));
+        assert!(p.starts_with(&tmp));
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(&p, "\"setting.a\"\t\t\"1\"\n").unwrap();
+        apply("apex", &[(String::new(), "setting.a".into(), String::new())]).unwrap();
+        assert!(!p.exists() && backup_path("apex").is_file());
+        fs::remove_dir_all(tmp).unwrap();
     }
 
     #[test]

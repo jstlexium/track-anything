@@ -525,7 +525,7 @@ async function syncWatch() {
     for (const id of wishlist()) for (const l of (cat.skin[id] || { levels: [] }).levels) favorites[l.uuid.toLowerCase()] = cat.skin[id].name;
     const d = discordLink();
     await call('watchShop', { data: JSON.stringify({
-      puuid: s.puuid, player: s.player, pd: s.pd, clientVersion: s.headers['X-Riot-ClientVersion'],
+      lang: PREFS.lang, puuid: s.puuid, player: s.player, pd: s.pd, clientVersion: s.headers['X-Riot-ClientVersion'],
       favorites, discordId: d.id || '', discordToken: d.token || '', relay: RELAY,
     }) });
   } catch { /* ancienne app sans « watchShop » ou hors ligne : réessayé à la prochaine connexion */ }
@@ -1228,8 +1228,8 @@ async function careerBody(s, me, force = false) {
         style: { width: '100%', marginTop: '10px' },
         onclick: async () => {
           more.disabled = true;
-          more.textContent = 'Chargement…';
-          try { await loadMatches(saved.matches.length); fill(); more.textContent = 'Charger plus'; } catch (e) { more.textContent = errorText(e); }
+          more.textContent = tr('Chargement…');
+          try { await loadMatches(saved.matches.length); fill(); more.textContent = tr('Charger plus'); } catch (e) { more.textContent = errorText(e); }
           more.disabled = false;
         },
       }, 'Charger plus');

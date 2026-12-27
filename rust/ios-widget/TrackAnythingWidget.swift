@@ -9,10 +9,13 @@ import WidgetKit
 
 private let relay = "https://manage-everything-discord.manageeverything.workers.dev/widget?code="
 
+/// Pas encore de données de l'app (langue inconnue) : langue du téléphone.
+private let phoneEN = !(Locale.preferredLanguages.first ?? "fr").hasPrefix("fr")
+
 struct CodeIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Track Anything"
-    static var description = IntentDescription("Ton rang Valorant et ta boutique du jour.")
-    @Parameter(title: "Code (Réglages › Widget iPhone)") var code: String?
+    static var description = IntentDescription("Ton rang Valorant et ta boutique du jour. / Your Valorant rank and daily shop.")
+    @Parameter(title: "Code (Réglages › Widget iPhone / Settings › iPhone widget)") var code: String?
 }
 
 struct Offer {
@@ -36,6 +39,7 @@ struct Payload {
     var accent = Color(red: 0.96, green: 0.65, blue: 0.14)
     var light = false
     var xmas = false
+    var en = phoneEN
 
     static var sample: Payload {
         var p = Payload()
@@ -76,6 +80,7 @@ private func number(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
 private func parse(_ d: Data) async -> Payload {
     let j = ((try? JSONSerialization.jsonObject(with: d)) as? [String: Any]) ?? [:]
     var p = Payload()
+    if let lang = j["lang"] as? String { p.en = lang.hasPrefix("en") }
     p.rank = j["rank"] as? String ?? ""
     p.rr = number(j["rr"]).map { Int($0) }
     // Bilan du jour : seulement s'il date d'aujourd'hui (minuit local, en ms comme le JS).
@@ -183,7 +188,7 @@ struct WidgetView: View {
                     Spacer(minLength: 0)
                 }
                 if p.offers.isEmpty || entry.date >= p.shopEnd {
-                    Text("Ouvre la Boutique dans l'app pour voir tes offres du jour").font(.caption2).foregroundColor(p.dim)
+                    Text(p.en ? "Open the Shop in the app to see your daily offers" : "Ouvre la Boutique dans l'app pour voir tes offres du jour").font(.caption2).foregroundColor(p.dim)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     Link(destination: URL(string: "trackanything://valorant/store")!) {
@@ -196,14 +201,14 @@ struct WidgetView: View {
 
     private var message: String {
         switch entry.state {
-        case .noCode: return "Touche ici pour relier ton widget à ton compte"
-        case .unknown: return "Code pas reconnu : touche ici pour le vérifier"
-        default: return "Hors ligne : réessai dans 30 min"
+        case .noCode: return phoneEN ? "Tap here to link your widget to your account" : "Touche ici pour relier ton widget à ton compte"
+        case .unknown: return phoneEN ? "Code not recognized: tap here to check it" : "Code pas reconnu : touche ici pour le vérifier"
+        default: return phoneEN ? "Offline: retrying in 30 min" : "Hors ligne : réessai dans 30 min"
         }
     }
 
     private func today(_ p: Payload) -> String {
-        "Aujourd'hui \(p.todayRR > 0 ? "+" : "")\(p.todayRR) RR · \(p.wins) V \(p.losses) D"
+        "\(p.en ? "Today" : "Aujourd'hui") \(p.todayRR > 0 ? "+" : "")\(p.todayRR) RR · \(p.wins) \(p.en ? "W" : "V") \(p.losses) \(p.en ? "L" : "D")"
     }
 
     private func todayText(_ p: Payload) -> some View {
@@ -215,7 +220,7 @@ struct WidgetView: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(p.xmas ? "🎄 Valorant" : "Valorant").font(.system(size: 11)).foregroundColor(p.dim)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(p.rank.isEmpty ? "Ouvre ta Carrière" : p.rank).font(.system(size: size, weight: .bold)).foregroundColor(p.text)
+                Text(p.rank.isEmpty ? (p.en ? "Open your Career" : "Ouvre ta Carrière") : p.rank).font(.system(size: size, weight: .bold)).foregroundColor(p.text)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 if let rr = p.rr { Text("\(rr) RR").font(.system(size: 12, weight: .bold)).foregroundColor(p.accent) }
             }
@@ -261,7 +266,7 @@ struct TrackAnythingWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "rank", intent: CodeIntent.self, provider: Provider()) { WidgetView(entry: $0) }
             .configurationDisplayName("Track Anything")
-            .description("Ton rang Valorant et ta boutique du jour.")
+            .description(phoneEN ? "Your Valorant rank and daily shop." : "Ton rang Valorant et ta boutique du jour.")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
     }
 }

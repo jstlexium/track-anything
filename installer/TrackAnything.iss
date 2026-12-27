@@ -36,12 +36,15 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=no
+; Langue de Windows : français, sinon anglais, sans question.
+ShowLanguageDialog=no
 
 [Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis :"
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [InstallDelete]
 ; Anciens raccourcis d'avant le renommage en Track Anything (ex-Manage Everything, puis Track Everything).
@@ -64,7 +67,7 @@ Name: "{userdesktop}\Track Anything"; Filename: "{app}\TrackAnything.exe"; Worki
 [Run]
 ; Icône renommée (AppIcon2.ico) + rafraîchissement : sinon le cache d'icônes de Windows garde l'ancien logo.
 Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden nowait
-Filename: "{app}\TrackAnything.exe"; Description: "Lancer Track Anything"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\TrackAnything.exe"; Description: "{cm:LaunchProgram,Track Anything}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; Liens créés par LinkOldPath.

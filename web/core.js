@@ -7,7 +7,7 @@ let androidSeq = 0;
 function nativeReply(id, [value, error]) {
   const p = ANDROID_WAIT.get(id);
   ANDROID_WAIT.delete(id);
-  if (p) error ? p.ko(new Error(error)) : p.ok(value);
+  if (p) error ? p.ko(new Error(tr(String(error)))) : p.ok(value);
 }
 // App Rust (Tauri) : window.TAURI ; window.PC = version PC (pages Windows), sinon téléphone (comme l'ancienne app).
 window.TAURI = window.__TAURI__;
@@ -15,7 +15,7 @@ window.PC = !!window.TAURI && !/Android|iPhone|iPad/.test(navigator.userAgent);
 if (window.TAURI && /Android/.test(navigator.userAgent)) window.android = { tauri: true };
 const NATIVE = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native)
   // App Rust (rust/) : l'erreur arrive en texte, remise en Error comme sur Android / iPhone.
-  || (window.TAURI && { postMessage: (m) => window.TAURI.core.invoke('native', { m }).catch((e) => { throw new Error(e); }) })
+  || (window.TAURI && { postMessage: (m) => window.TAURI.core.invoke('native', { m }).catch((e) => { throw new Error(tr(String(e))); }) })
   || (window.android && {
     postMessage: (m) => new Promise((ok, ko) => {
       const id = ++androidSeq;
@@ -112,7 +112,8 @@ const PREFS = (() => {
   try { p = JSON.parse(localStorage.getItem('prefs')) || {}; } catch { /* défaut */ }
   const theme = p.theme === 'light' ? 'clair' : p.theme; // ancien réglage sombre / clair
   return {
-    lang: p.lang === 'en' ? 'en' : 'fr', theme: PALETTES.some((x) => x.id === theme) ? theme : 'ambre',
+    // Premier lancement : langue de l'appareil ; ensuite, celle des Réglages.
+    lang: p.lang ? (p.lang === 'en' ? 'en' : 'fr') : Object.keys(p).length || /^fr/i.test(navigator.language) ? 'fr' : 'en', theme: PALETTES.some((x) => x.id === theme) ? theme : 'ambre',
     games: Array.isArray(p.games) ? p.games : ['valorant', 'fortnite'], // onglets du bas affichés (Réglages toujours)
     scanned: !!p.scanned, // vrai une fois games rempli par le scan des jeux installés (premier lancement)
     presence: p.presence !== false, // PC : Rich Presence Discord (rust/src/presence.rs)
@@ -122,6 +123,7 @@ const PREFS = (() => {
 const LOCALE = PREFS.lang === 'en' ? 'en-GB' : 'fr-FR';
 applyTheme(PREFS.theme);
 document.documentElement.lang = PREFS.lang;
+widgetSet({ lang: PREFS.lang === 'en' ? 'en-US' : 'fr-FR' }); // langue du widget
 function setPref(key, value) {
   PREFS[key] = value;
   try { localStorage.setItem('prefs', JSON.stringify(PREFS)); } catch { /* sans stockage */ }
@@ -206,7 +208,7 @@ function h(tag, props, ...kids) {
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     // Variables CSS (--x) : setProperty, Object.assign les ignore.
     else if (k === 'style' && typeof v === 'object') for (const [p, x] of Object.entries(v)) { if (p.startsWith('--')) el.style.setProperty(p, x); else el.style[p] = x; }
-    else el.setAttribute(k, v === true ? '' : v);
+    else el.setAttribute(k, v === true ? '' : /^(title|placeholder|aria-label)$/.test(k) ? tr(String(v)) : v);
   }
   for (const k of kids.flat(Infinity)) {
     if (k == null || k === false) continue;
@@ -220,11 +222,11 @@ const errorBox = (e) => h('div.error', errorText(e));
 
 function errorText(e) {
   if (e instanceof HttpError) {
-    if (e.status === 429) return 'Trop de demandes : réessaie dans une minute.';
-    if (e.status === 401 || e.status === 403) return `Accès refusé (code ${e.status}). Reconnecte-toi puis réessaie.`;
-    return `Le serveur a répondu ${e.status}.`;
+    if (e.status === 429) return tr('Trop de demandes : réessaie dans une minute.');
+    if (e.status === 401 || e.status === 403) return tr(`Accès refusé (code ${e.status}). Reconnecte-toi puis réessaie.`);
+    return tr(`Le serveur a répondu ${e.status}.`);
   }
-  return (e && e.message) || String(e);
+  return tr((e && e.message) || String(e));
 }
 
 const fmt = (n) => Number(n || 0).toLocaleString(LOCALE);
@@ -516,6 +518,7 @@ async function start() {
   }
   if (NATIVE) { ping(); setInterval(ping, 10 * 6e4); document.addEventListener('visibilitychange', ping); }
   if (window.PC) {
+    call('lang', { en: PREFS.lang === 'en' }).catch(() => {}); // menu de l'icône, notifications, Rich Presence
     call('presence.on', { on: PREFS.presence }).catch(() => {});
     for (const g of ['valorant', 'fortnite', 'cs2']) {
       let r = {};

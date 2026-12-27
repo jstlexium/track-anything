@@ -109,7 +109,7 @@ async function syncFnWatch() {
   const favorites = {};
   for (const f of fnWish()) favorites[f.id.toLowerCase()] = f.name; // ShopJob compare en minuscules
   const d = discordLink();
-  const data = { favorites, discordId: d.id || '', discordToken: d.token || '', relay: RELAY };
+  const data = { lang: PREFS.lang, favorites, discordId: d.id || '', discordToken: d.token || '', relay: RELAY };
   try { await call('watchShop', { game: 'fortnite', data: JSON.stringify(data) }); } catch { /* ancienne app */ }
 }
 if (window.PC) syncFnWatch(); // favoris choisis avant que le PC les surveille

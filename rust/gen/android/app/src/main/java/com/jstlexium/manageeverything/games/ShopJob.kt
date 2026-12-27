@@ -113,7 +113,7 @@ class ShopJob : JobService() {
             prefs.edit().putString("notified", key).apply()
 
             val text = hits.joinToString("\n") { "${favs.optString(it.first)} · ${it.second} VP" }
-            notify(ctx, "Favori en boutique : ${w.optString("player").substringBefore('#')}", text)
+            notify(ctx, (if (w.optString("lang") == "en") "Favorite in the shop: " else "Favori en boutique : ") + "${w.optString("player").substringBefore('#')}", text)
             val token = w.optString("discordToken")
             if (token.isNotEmpty()) {
                 try {
@@ -145,7 +145,7 @@ class ShopJob : JobService() {
             val prefs = ctx.getSharedPreferences("shop", Context.MODE_PRIVATE)
             if (prefs.getString("notified-fn", null) == key) return
             prefs.edit().putString("notified-fn", key).apply()
-            notify(ctx, "Favori Fortnite en boutique", hits.joinToString("\n"), 2)
+            notify(ctx, if (w.optString("lang") == "en") "Fortnite favorite in the shop" else "Favori Fortnite en boutique", hits.joinToString("\n"), 2)
             val token = w.optString("discordToken")
             if (token.isNotEmpty()) {
                 try {
@@ -158,7 +158,7 @@ class ShopJob : JobService() {
 
         private fun notify(ctx: Context, title: String, text: String, id: Int = 1) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel("shop", "Favoris en boutique", NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel("shop", ctx.getString(R.string.shop_channel), NotificationManager.IMPORTANCE_DEFAULT))
             val open = PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             nm.notify(id, Notification.Builder(ctx, "shop")
                 .setSmallIcon(android.R.drawable.btn_star_big_on)

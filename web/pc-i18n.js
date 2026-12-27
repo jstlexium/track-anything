@@ -1,6 +1,7 @@
 'use strict';
-// PC (app Rust) : traductions anglaises de l'app C# (Shell/Strings.En.cs, générées), ajoutées à la table EN sans écraser ses entrées.
-if (window.PC) for (const [fr, en] of Object.entries({
+// Traductions anglaises de l'app C# (Shell/Strings.En.cs, générées), ajoutées à la table EN sans écraser ses entrées.
+// Aussi sur téléphone : ses pages partagent ces textes.
+for (const [fr, en] of Object.entries({
   "Packs en vedette": "Featured bundles",
   "Overlay en jeu": "In-game overlay",
   "Tracker Live par-dessus Valorant, en « Plein écran fenêtré »": "Live Tracker on top of Valorant, in “Windowed Fullscreen”",
@@ -772,4 +773,10 @@ if (window.PC) {
     const re = new RegExp('^' + esc(fr).replace(/\{(\d)[^}]*\}/g, '(.+?)') + '$');
     RULES.push([re, en.replace(/\{(\d)[^}]*\}/g, (m, n) => '$' + (Number(n) + 1))]);
   }
+}
+// Textes écrits en dur dans index.html et overlay.html.
+if (PREFS.lang === 'en') {
+  for (const el of document.querySelectorAll('[title], [aria-label]')) for (const a of ['title', 'aria-label']) if (el.hasAttribute(a)) el.setAttribute(a, tr(el.getAttribute(a)));
+  const upd = document.querySelector('#upd span:last-child');
+  if (upd) upd.textContent = tr(upd.textContent);
 }

@@ -18,7 +18,7 @@ pub fn show(app: &AppHandle) {
 
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let m = Menu::new(app)?;
-    m.append(&MenuItem::with_id(app, "open", "Ouvrir Track Anything", true, None::<&str>)?)?;
+    m.append(&MenuItem::with_id(app, "open", crate::tr("Ouvrir Track Anything", "Open Track Anything"), true, None::<&str>)?)?;
     // Profils lus dans profiles.json (même fichier que la page Profils), le profil actif coché.
     let store: Value = std::fs::read_to_string(crate::profiles_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let profiles = store["Profiles"].as_array().cloned().unwrap_or_default();
@@ -26,13 +26,13 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         m.append(&PredefinedMenuItem::separator(app)?)?;
         for p in &profiles {
             let id = p["Id"].as_str().unwrap_or_default();
-            let name = p["Name"].as_str().filter(|n| !n.trim().is_empty()).unwrap_or("Sans nom");
+            let name = p["Name"].as_str().filter(|n| !n.trim().is_empty()).unwrap_or(crate::tr("Sans nom", "Untitled"));
             let active = store["ActiveId"].as_str() == Some(id);
             m.append(&CheckMenuItem::with_id(app, format!("p:{id}"), name, true, active, None::<&str>)?)?;
         }
     }
     m.append(&PredefinedMenuItem::separator(app)?)?;
-    m.append(&MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?)?;
+    m.append(&MenuItem::with_id(app, "quit", crate::tr("Quitter", "Quit"), true, None::<&str>)?)?;
     Ok(m)
 }
 

@@ -338,7 +338,7 @@ function pcLive({ s, c, cat, match, map, inGame, id, raw, party, key, names, que
       }).catch(() => { /* réessayé à l'actualisation suivante */ });
     }
     statsFor(s, c, p.Subject, ph).then((x) => {
-      if (!x.complete && x.total) gamesText.textContent = `${x.games}/${x.total} parties`;
+      if (!x.complete && x.total) gamesText.textContent = tr(`${x.games}/${x.total} parties`);
       kd.textContent = x.games ? vRatio(x.kd) : '—';
       kd.style.color = !x.games ? '' : x.kd >= 1.2 ? VC.win : x.kd < 0.8 ? VC.loss : VC.draw;
       acs.textContent = x.games ? x.acs : '—';

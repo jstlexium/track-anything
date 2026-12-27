@@ -416,6 +416,13 @@ async function renderGameCfg(id) {
           for (const [i, f] of files.entries()) if (states[i].backup) await call('gc.restore', { id: f });
           status.textContent = tr('Réglages d\'origine remis.');
         }) }, '↺ Remettre mes réglages d\'origine')) - 1]) : null,
+      h('div.row',
+        h('span.small.muted.grow', id === 'apex' ? 'Supprime le fichier vidéo : Apex le recrée au prochain lancement (résolution et champ de vision compris).'
+          : 'Efface les réglages graphiques des profils : le jeu remet ses valeurs par défaut au prochain lancement. Touches et sensi gardées.'),
+        btns[btns.push(h('button.btn.ghost.small', { disabled: !found || state.running, onclick: () => run(async () => {
+          for (const f of files) await call('gc.apply', { id: f, set: g.rows.filter(ofFile(f)).map((r) => [r[1], r[2], '']) });
+          status.textContent = tr('Réglages de base du jeu remis. Lance le jeu pour voir.');
+        }) }, '↺ Réglages de base du jeu')) - 1]),
       status));
   }
   if (window.PC && id === 'rl') { // rang lu dans le log du jeu à la dernière recherche classée

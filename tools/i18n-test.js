@@ -16,6 +16,11 @@ const cases = {
   'Arme principale : Vandal (12 kills).': 'Main weapon: Vandal (12 kills).',
   'Skirmish · Sat 5 Dec, 13:37 · 5 min · début en défense': 'Skirmish · Sat 5 Dec, 13:37 · 5 min · started on defense',
   'Non classé · ACS 219 · ADR 0': 'Unrated · ACS 219 · ADR 0',
+  'Mis à jour il y a 3 h · 40 parties lues': 'Updated 3 h ago · 40 matches read',
+  '12 V · 8 D': '12 W · 8 L',
+  'TON GROUPE DE 4': 'YOUR 4-STACK',
+  'Plein écran': 'Fullscreen',
+  'Diamant III': 'Diamond III',
   'Nom de skin inconnu': 'Nom de skin inconnu', // pas dans la table : laissé tel quel
 };
 for (const [fr, en] of Object.entries(cases)) assert.strictEqual(tr(fr), en, fr);

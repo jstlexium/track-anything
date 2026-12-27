@@ -2,4 +2,5 @@
     <string name="app_name">"Track Anything"</string>
     <string name="main_activity_title">"Track Anything"</string>
     <string name="widget_description">Ton rang Valorant et la boutique du jour</string>
+    <string name="shop_channel">Favoris en boutique</string>
 </resources>

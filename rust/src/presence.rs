@@ -50,7 +50,7 @@ fn activity(start: u64, since: &mut (String, u64)) -> Value {
         since.0.clear();
         return a;
     };
-    a["details"] = json!(format!("Sur {}", g.1));
+    a["details"] = json!(format!("{} {}", crate::tr("Sur", "Playing"), g.1));
     if !g.3.is_empty() {
         a["assets"] = json!({"large_image": format!("{ICONS}{}", g.3), "large_text": g.1, "small_image": ICON, "small_text": "Track Anything"});
     }
@@ -99,7 +99,11 @@ pub fn rl_rank() -> Option<Value> {
 }
 
 fn rl_text(v: &Value) -> (String, String) {
-    (format!("{} · {}", v["name"].as_str().unwrap_or_default(), v["mode"].as_str().unwrap_or_default()), v["icon"].as_str().unwrap_or_default().into())
+    let mut name = v["name"].as_str().unwrap_or_default().to_string();
+    for (fr, en) in [("Argent ", "Silver "), ("Or ", "Gold "), ("Platine ", "Platinum "), ("Diamant ", "Diamond ")] {
+        if let Some(n) = name.strip_prefix(fr) { name = format!("{}{n}", crate::tr(fr, en)); break; }
+    }
+    (format!("{name} · {}", v["mode"].as_str().unwrap_or_default()), v["icon"].as_str().unwrap_or_default().into())
 }
 
 // ---- Valorant : présence privée du Riot Client (base64 JSON) + noms et images de valorant-api.com ----
@@ -119,11 +123,16 @@ fn get_json(url: &str) -> Option<Value> {
     })
 }
 
+/// Autre langue : noms relus au tour suivant.
+pub fn lang_changed() {
+    *CATALOG.lock().unwrap() = None;
+}
+
 /// Lu une fois (réessayé au tour suivant si hors ligne).
 fn catalog() -> Option<std::sync::Arc<Catalog>> {
     if let Some(c) = CATALOG.lock().unwrap().clone() { return Some(c); }
     let api = "https://valorant-api.com/v1";
-    let list = |path: &str| get_json(&format!("{api}/{path}?language=fr-FR")).and_then(|v| v["data"].as_array().cloned());
+    let list = |path: &str| get_json(&format!("{api}/{path}?language={}", crate::tr("fr-FR", "en-US"))).and_then(|v| v["data"].as_array().cloned());
     let maps = list("maps")?.iter().filter_map(|m| Some((m["mapUrl"].as_str()?.into(),
         (m["displayName"].as_str()?.into(), m["splash"].as_str().unwrap_or_default().into())))).collect();
     let queues = list("gamemodes/queues")?.iter().filter_map(|q| Some((q["queueId"].as_str()?.into(), q["displayName"].as_str()?.into()))).collect();
@@ -165,7 +174,7 @@ fn valorant(a: &mut Value, p: &Value, c: &Catalog, rank: Option<&(String, String
     let (m, party, player) = (&p["matchPresenceData"], &p["partyPresenceData"], &p["playerPresenceData"]);
     let phase = m["sessionLoopState"].as_str().unwrap_or("MENUS");
     let queue_id = m["queueId"].as_str().unwrap_or_default();
-    let queue = if queue_id.is_empty() && m["provisioningFlow"] == "CustomGame" { "Partie personnalisée".to_string() }
+    let queue = if queue_id.is_empty() && m["provisioningFlow"] == "CustomGame" { crate::tr("Partie personnalisée", "Custom game").to_string() }
         else { c.queues.get(queue_id).cloned().unwrap_or_else(|| title(queue_id)) };
     let map = c.maps.get(m["matchMap"].as_str().unwrap_or_default());
     // Rang : texte du JS (avec RR) s'il a été lu, sinon celui de la présence.
@@ -186,19 +195,19 @@ fn valorant(a: &mut Value, p: &Value, c: &Catalog, rank: Option<&(String, String
             }
             let map_name = map.map_or("", |m| m.0.as_str());
             if phase == "PREGAME" {
-                a["details"] = json!(format!("{queue} · Choix de l'agent"));
+                a["details"] = json!(format!("{queue} · {}", crate::tr("Choix de l'agent", "Agent select")));
                 a["state"] = json!(map_name);
             } else {
                 a["details"] = json!(if map_name.is_empty() { queue.clone() } else { format!("{queue} · {map_name}") });
                 let (us, them) = (party["partyOwnerMatchScoreAllyTeam"].as_i64(), party["partyOwnerMatchScoreEnemyTeam"].as_i64());
                 if let (Some(us), Some(them), true) = (us, them, m["gameScoreType"] == "Rounds") {
-                    a["state"] = json!(format!("{us} - {them} · manche {}", us + them + 1));
+                    a["state"] = json!(format!("{us} - {them} · {} {}", crate::tr("manche", "round"), us + them + 1));
                 }
             }
         }
         _ => {
-            a["details"] = json!(if party["partyState"] == "MATCHMAKING" { format!("Recherche · {queue}") } else { "Dans les menus".into() });
-            if size > 1 && a.get("state").is_none() { a["state"] = json!("En groupe"); }
+            a["details"] = json!(if party["partyState"] == "MATCHMAKING" { format!("{} · {queue}", crate::tr("Recherche", "In queue")) } else { crate::tr("Dans les menus", "In menus").into() });
+            if size > 1 && a.get("state").is_none() { a["state"] = json!(crate::tr("En groupe", "In a party")); }
         }
     }
     format!("valorant:{phase}:{}", m["matchMap"].as_str().unwrap_or_default())

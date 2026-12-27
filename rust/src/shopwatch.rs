@@ -133,7 +133,7 @@ async fn fortnite(app: &AppHandle) -> Result<(), String> {
     if !first_time(app, "fortnite", &format!("{date}:{sorted:?}")) {
         return Ok(());
     }
-    notify(app, "Favori Fortnite en boutique", &hits.join("\n"));
+    notify(app, crate::tr("Favori Fortnite en boutique", "Fortnite favorite in the shop"), &hits.join("\n"));
     discord(&c, &w, json!({ "game": "fortnite", "cosmeticIds": ids })).await;
     Ok(())
 }
@@ -210,7 +210,7 @@ async fn valorant(app: &AppHandle) -> Result<(), String> {
     }
     let player = w["player"].as_str().unwrap_or_default();
     let text: Vec<String> = hits.iter().map(|(id, price)| format!("{} · {price} VP", favs[id].as_str().unwrap_or_default())).collect();
-    notify(app, &format!("Favori en boutique : {}", player.split('#').next().unwrap_or_default()), &text.join("\n"));
+    notify(app, &format!("{} {}", crate::tr("Favori en boutique :", "Favorite in the shop:"), player.split('#').next().unwrap_or_default()), &text.join("\n"));
     discord(&c, &w, json!({ "player": player, "levelIds": hits.iter().map(|(id, _)| id).collect::<Vec<_>>() })).await;
     Ok(())
 }

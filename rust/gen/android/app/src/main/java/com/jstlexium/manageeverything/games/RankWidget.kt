@@ -211,9 +211,10 @@ class RankWidget : AppWidgetProvider() {
         private fun views(ctx: Context, w: JSONObject, full: Boolean): RemoteViews {
             val v = RemoteViews(ctx.packageName, if (full) R.layout.widget_rank else R.layout.widget_rank_small)
             val rank = w.optString("rank")
+            val en = w.optString("lang").startsWith("en")
             val xmas = w.optJSONObject("theme")?.optBoolean("xmas") == true // thème Noël de l'app
             v.setTextViewText(R.id.w_player, (if (xmas) "🎄 " else "") + w.optString("player").ifEmpty { "Valorant" })
-            v.setTextViewText(R.id.w_rank, rank.ifEmpty { "Ouvre ta Carrière" })
+            v.setTextViewText(R.id.w_rank, rank.ifEmpty { if (en) "Open your Career" else "Ouvre ta Carrière" })
             // Couleurs du thème de l'app (core.js applyTheme) ; sans thème reçu : Ambre.
             val t = w.optJSONObject("theme") ?: JSONObject()
             val light = t.optBoolean("light")
@@ -239,7 +240,7 @@ class RankWidget : AppWidgetProvider() {
                 v.setViewVisibility(R.id.w_today, if (played) View.VISIBLE else View.GONE)
                 if (played) {
                     val rr = today!!.optInt("rr")
-                    v.setTextViewText(R.id.w_today, "Aujourd'hui ${if (rr > 0) "+" else ""}$rr RR · ${today.optInt("w")} V ${today.optInt("l")} D")
+                    v.setTextViewText(R.id.w_today, "${if (en) "Today" else "Aujourd'hui"} ${if (rr > 0) "+" else ""}$rr RR · ${today.optInt("w")} ${if (en) "W" else "V"} ${today.optInt("l")} ${if (en) "L" else "D"}")
                     v.setTextColor(R.id.w_today, if (rr > 0) 0xFF3ECF8E.toInt() else if (rr < 0) 0xFFFF5C6C.toInt() else dim)
                 }
                 // Offres du jour : cachées une fois la boutique tournée (relue par ShopJob toutes les heures, ou par la Boutique).
@@ -248,10 +249,12 @@ class RankWidget : AppWidgetProvider() {
                 val live = shop != null && shop.length() > 0 && shop.optJSONObject(0) != null && end > System.currentTimeMillis()
                 v.setViewVisibility(R.id.w_shop_box, if (live) View.VISIBLE else View.GONE)
                 v.setViewVisibility(R.id.w_shop_none, if (live) View.GONE else View.VISIBLE)
+                v.setTextViewText(R.id.w_shop_none, if (en) "The daily shop shows up here by itself (Riot account connected in the app)"
+                    else "La boutique du jour arrive ici toute seule (compte Riot connecté dans l'app)")
                 v.setTextColor(R.id.w_shop_none, dim)
                 v.setTextColor(R.id.w_shop_title, dim)
                 if (live) {
-                    v.setTextViewText(R.id.w_shop_title, "Boutique · jusqu'à " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(end)))
+                    v.setTextViewText(R.id.w_shop_title, (if (en) "Shop · until " else "Boutique · jusqu'à ") + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(end)))
                     val vp = bitmap(ctx, w.optString("vp"))
                     for (i in SHOP.indices) {
                         val o = shop!!.optJSONObject(i)

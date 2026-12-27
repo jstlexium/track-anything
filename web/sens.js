@@ -37,11 +37,17 @@ function renderSens(game) {
   const field = (key) => h('input', { type: 'text', inputmode: 'decimal', value: s[key], oninput: (e) => { s[key] = e.target.value; draw(); } });
   const out = h('div.sens-out');
   const info = h('p.small.muted');
+  const copy = h('button.btn.ghost.small', { onclick: async () => {
+    const ok = await navigator.clipboard.writeText(out.textContent).then(() => true, () => false);
+    copy.textContent = tr(ok ? 'Copié ✓' : 'Copie impossible');
+    setTimeout(() => { copy.textContent = tr('Copier'); }, 1500);
+  } }, 'Copier');
   const lbl = (t, el) => h('label.sens-f', h('span.small.muted', t), el);
   function draw() {
     try { localStorage.setItem('sens', JSON.stringify(s)); } catch { /* sans stockage */ }
     const v = num(s.sens), d = num(s.dpi), d2 = num(s.dpiTo);
-    if (!(v > 0 && d > 0 && d2 > 0)) { out.textContent = '—'; info.textContent = tr('Entre une sensi et des DPI valides.'); return; }
+    if (!(v > 0 && d > 0 && d2 > 0)) { out.textContent = '—'; copy.disabled = true; info.textContent = tr('Entre une sensi et des DPI valides.'); return; }
+    copy.disabled = false;
     const r = convertSens(v, d, yaw(s.from), d2, yaw(s.to));
     out.textContent = String(+r.toFixed(r < 1 ? 4 : 3));
     const cm = 360 / (v * yaw(s.from) * d) * 2.54;
@@ -70,7 +76,7 @@ function renderSens(game) {
       h('div.cap', 'DE'), h('div.sens-row', lbl(tr('Jeu'), pick('from')), lbl(tr('Sensi'), field('sens')), lbl('DPI', field('dpi'))),
       h('div.center', imp || '', swap),
       h('div.cap', 'VERS'), h('div.sens-row', lbl(tr('Jeu'), pick('to')), lbl('DPI', field('dpiTo'))),
-      h('div.sens-res', h('span.small.muted', 'Nouvelle sensi'), out, info)),
+      h('div.sens-res', h('span.small.muted', 'Nouvelle sensi'), out, copy, info)),
     h('p.small.muted', 'Calcul au cm/360 avec les valeurs de la communauté. Fortnite = curseur en %. Garde le même champ de vision pour un ressenti identique.'),
   ];
 }

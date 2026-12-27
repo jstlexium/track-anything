@@ -133,7 +133,7 @@ if (window.PC) (() => {
         drawGrid(); drawSel();
         if (!r.failed.length) return `${r.ok.length} ${tr('fond(s) désabonné(s). Steam supprime les fichiers.')}`;
         const first = list.find((i) => i.workshopId === r.failed[0][0]);
-        return `${r.ok.length} ${tr('désabonné(s)')}, ${r.failed.length} ${tr('en échec')} (« ${first ? first.title : r.failed[0][0]} » : ${r.failed[0][1]})`;
+        return `${r.ok.length} ${tr('désabonné(s)')}, ${r.failed.length} ${tr('en échec')} (« ${first ? first.title : r.failed[0][0]} » : ${tr(r.failed[0][1])})`;
       });
     }
     const draw = () => { drawScreens(); drawGrid(); };

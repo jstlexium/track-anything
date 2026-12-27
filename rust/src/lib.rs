@@ -42,6 +42,15 @@ use serde_json::{json, Value};
 use std::{fs, path::PathBuf, time::SystemTime};
 use tauri::{AppHandle, Manager};
 
+/// Langue de l'app (action « lang », envoyée au lancement de la page) : pour les textes affichés sans passer par le JS.
+#[cfg(desktop)]
+pub static EN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(desktop)]
+pub fn tr(fr: &'static str, en: &'static str) -> &'static str {
+    if EN.load(std::sync::atomic::Ordering::Relaxed) { en } else { fr }
+}
+
 fn s<'a>(m: &'a Value, k: &str) -> Option<&'a str> {
     m.get(k).and_then(Value::as_str)
 }
@@ -276,6 +285,13 @@ async fn native(app: AppHandle, m: Value) -> Result<Value, String> {
         #[cfg(desktop)]
         "presence" => {
             presence::set_rank(s(&m, "game").unwrap_or_default(), s(&m, "text").unwrap_or_default(), s(&m, "icon").unwrap_or_default());
+            Ok(json!(true))
+        }
+        #[cfg(desktop)]
+        "lang" => {
+            EN.store(m.get("en").and_then(Value::as_bool).unwrap_or(false), std::sync::atomic::Ordering::Relaxed);
+            presence::lang_changed();
+            tray::refresh(&app);
             Ok(json!(true))
         }
         #[cfg(desktop)]

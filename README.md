@@ -122,10 +122,6 @@ Track Anything est un projet personnel non officiel. Il n'est ni affilié, ni ap
 
 Certaines fonctions Valorant et Fortnite utilisent des API non officielles qui peuvent changer ou cesser de marcher à tout moment. Leur usage peut aller à l'encontre des conditions d'utilisation de ces services : **utilise-les à tes risques**.
 
-## Nos autres projets
-
-- [Project Lab](https://github.com/jstlexium/project-lab) : le hub qui installe et met à jour nos applications PC.
-
 ## Contribuer
 
 Les issues et les pull requests sont les bienvenues. Lis d'abord [CONTRIBUTING.md](CONTRIBUTING.md).

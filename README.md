@@ -124,7 +124,6 @@ Certaines fonctions Valorant et Fortnite utilisent des API non officielles qui p
 
 ## Nos autres projets
 
-- [Gamarium](https://github.com/jstlexium/gamarium) : tous tes jeux PC dans un seul launcher.
 - [Project Lab](https://github.com/jstlexium/project-lab) : le hub qui installe et met à jour nos applications PC.
 
 ## Contribuer
